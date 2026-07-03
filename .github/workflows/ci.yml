@@ -1,14 +1,11 @@
 name: CI Pipeline - AppPAP
 
-# Se ejecuta cuando hay un push o un Pull Request a estas ramas
 on:
-  push:
-    branches: [ "main", "develop" ]
   pull_request:
     branches: [ "main", "develop" ]
 
 jobs:
-  # Trabajo 1: Revisar y construir el Frontend
+  # Trabajo 1: Frontend
   build-frontend:
     name: Frontend (Next.js)
     runs-on: ubuntu-latest
@@ -30,12 +27,16 @@ jobs:
           version: 9
 
       - name: Instalar dependencias
-        run: pnpm install
+        # --ignore-scripts evita que pnpm pida 'approve-builds' en la CI
+        run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: Construir proyecto (Build)
         run: pnpm build
+        env:
+          # Variables falsas para que Next.js compile sin quejarse
+          NEXT_PUBLIC_API_URL: http://localhost:3001/api
 
-  # Trabajo 2: Revisar y construir el Backend
+  # Trabajo 2: Backend
   build-backend:
     name: Backend (NestJS)
     runs-on: ubuntu-latest
@@ -57,7 +58,15 @@ jobs:
           version: 9
 
       - name: Instalar dependencias
-        run: pnpm install
+        run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: Construir proyecto (Build)
         run: pnpm build
+        env:
+          # Variables falsas para que Prisma y NestJS puedan generar el cliente y compilar
+          DATABASE_URL: "postgresql://dummy:dummy@localhost:5432/dummy?schema=public"
+          JWT_SECRET: "dummy_secret_for_ci_pipeline"
+          BREVO_API_KEY: "dummy_brevo_key"
+          R2_ACCESS_KEY: "dummy_r2_key"
+          R2_SECRET_KEY: "dummy_r2_secret"
+          R2_BUCKET_NAME: "dummy_bucket"
