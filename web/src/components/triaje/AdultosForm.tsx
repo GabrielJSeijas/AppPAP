@@ -1,9 +1,10 @@
 "use client";
-
+import { ScaleQuestion } from "@/components/triaje/ScaleQuestion";
+import { BooleanQuestion } from "@/components/triaje/BooleanQuestion";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, ArrowLeft, CheckCircle2 } from "lucide-react";
-import { Controller, useForm, type Control } from "react-hook-form";
+import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { Paciente, Semaforo } from "@/types/pacientes";
 import {
@@ -534,98 +535,5 @@ export function AdultosForm({ paciente }: AdultosFormProps) {
         </div>
       </div>
     </form>
-  );
-}
-
-type BooleanQuestionProps = {
-  label: string;
-  register: ReturnType<typeof useForm<TriajeAdultosFormValues>>["register"] extends (
-    name: never
-  ) => infer R
-    ? R
-    : never;
-  danger?: boolean;
-};
-
-function BooleanQuestion({ label, register, danger = false }: BooleanQuestionProps) {
-  return (
-    <label
-      className={[
-        "flex cursor-pointer items-start gap-3 rounded-2xl border bg-white p-4 transition hover:bg-gray-50",
-        danger ? "border-red-200" : "border-gray-200",
-      ].join(" ")}
-    >
-      <input
-        {...register}
-        type="checkbox"
-        className={[
-          "mt-1 h-4 w-4 rounded focus:ring-2",
-          danger
-            ? "border-red-300 text-red-600 focus:ring-red-500"
-            : "border-gray-300 text-blue-600 focus:ring-blue-500",
-        ].join(" ")}
-      />
-
-      <span className={danger ? "text-sm font-medium text-red-900" : "text-sm font-medium text-gray-800"}>
-        {label}
-      </span>
-    </label>
-  );
-}
-
-type ScaleQuestionProps = {
-  label: string;
-  name:
-    | "animoAnsiedad.i1"
-    | "animoAnsiedad.i2"
-    | "animoAnsiedad.i3"
-    | "animoAnsiedad.i4"
-    | "funcionamiento.i10";
-  control: Control<TriajeAdultosFormValues>;
-  options: {
-    value: number;
-    label: string;
-  }[];
-};
-
-function ScaleQuestion({
-  label,
-  name,
-  control,
-  options,
-}: ScaleQuestionProps) {
-  return (
-    <div>
-      <p className="text-sm font-semibold text-gray-800">{label}</p>
-
-      <Controller
-        control={control}
-        name={name}
-        render={({ field }) => (
-          <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-            {options.map((option) => (
-              <label
-                key={option.value}
-                className="flex cursor-pointer items-center gap-3 rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm text-gray-700 transition hover:bg-gray-50"
-              >
-                <input
-                  type="radio"
-                  name={field.name}
-                  value={option.value}
-                  checked={Number(field.value) === option.value}
-                  onChange={() => field.onChange(option.value)}
-                  className="h-4 w-4 border-gray-300 text-blue-600 focus:ring-blue-500"
-                />
-
-                <span>
-                  <span className="font-semibold">{option.value}</span>{" "}
-                  {option.label}
-                </span>
-              </label>
-            ))}
-          </div>
-        )}
-      />
-    </div>
   );
 }
