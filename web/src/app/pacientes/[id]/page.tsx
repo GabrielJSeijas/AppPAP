@@ -1,15 +1,35 @@
-import { UserRound } from "lucide-react";
+import { notFound } from "next/navigation";
 import { AppShell } from "@/components/layout/AppShell";
-import { PlaceholderPage } from "@/components/layout/PlaceholderPage";
+import { PacienteDetail } from "@/components/pacientes/PacienteDetail";
+import { mockPacientes, mockTriajes } from "@/lib/mockData";
 
-export default function PacienteDetallePage() {
+type PacienteDetallePageProps = {
+  params: Promise<{
+    id: string;
+  }>;
+};
+
+export default async function PacienteDetallePage({
+  params,
+}: PacienteDetallePageProps) {
+  const { id } = await params;
+
+  const paciente = mockPacientes.find((item) => item.id === id);
+
+  if (!paciente) {
+    notFound();
+  }
+
+  const triajes = mockTriajes
+    .filter((triaje) => triaje.pacienteId === id)
+    .sort(
+      (a, b) =>
+        new Date(b.fecha).getTime() - new Date(a.fecha).getTime()
+    );
+
   return (
     <AppShell>
-      <PlaceholderPage
-        title="Ficha del paciente"
-        description="Aquí se mostrarán los datos del paciente, su último semáforo, historial de triajes y accesos para aplicar cuestionarios."
-        icon={<UserRound className="h-7 w-7" />}
-      />
+      <PacienteDetail paciente={paciente} triajes={triajes} />
     </AppShell>
   );
 }

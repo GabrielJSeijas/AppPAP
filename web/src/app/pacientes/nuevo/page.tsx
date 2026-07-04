@@ -1,15 +1,22 @@
-import { UserPlus } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
-import { PlaceholderPage } from "@/components/layout/PlaceholderPage";
+import { PacienteForm } from "@/components/pacientes/PacienteForm";
 
 export default function NuevoPacientePage() {
   return (
     <AppShell>
-      <PlaceholderPage
-        title="Crear paciente"
-        description="Aquí irá el formulario único de historia del caso para registrar un nuevo paciente/refugiado."
-        icon={<UserPlus className="h-7 w-7" />}
-      />
+      <div className="mx-auto max-w-5xl space-y-6">
+        <header>
+          <h1 className="text-3xl font-bold text-gray-900">
+            Crear paciente
+          </h1>
+          <p className="mt-1 text-sm text-gray-500">
+            Completa la historia del caso antes de aplicar el cuestionario de
+            triaje.
+          </p>
+        </header>
+
+        <PacienteForm />
+      </div>
     </AppShell>
   );
 }
