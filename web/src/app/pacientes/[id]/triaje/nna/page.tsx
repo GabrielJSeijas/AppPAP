@@ -1,15 +1,28 @@
-import { ClipboardList } from "lucide-react";
+import { notFound } from "next/navigation";
 import { AppShell } from "@/components/layout/AppShell";
-import { PlaceholderPage } from "@/components/layout/PlaceholderPage";
+import { NnaForm } from "@/components/triaje/NnaForm";
+import { mockPacientes } from "@/lib/mockData";
 
-export default function TriajeNnaPage() {
+type TriajeNnaPageProps = {
+  params: Promise<{
+    id: string;
+  }>;
+};
+
+export default async function TriajeNnaPage({ params }: TriajeNnaPageProps) {
+  const { id } = await params;
+
+  const paciente = mockPacientes.find((item) => item.id === id);
+
+  if (!paciente) {
+    notFound();
+  }
+
   return (
     <AppShell>
-      <PlaceholderPage
-        title="Cuestionario de triaje B — NNA"
-        description="Aquí se construirá el formulario de triaje para niños, niñas y adolescentes, con observación del cuidador y autorreporte del NNA."
-        icon={<ClipboardList className="h-7 w-7" />}
-      />
+      <div className="mx-auto max-w-6xl">
+        <NnaForm paciente={paciente} />
+      </div>
     </AppShell>
   );
 }
