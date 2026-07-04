@@ -43,32 +43,38 @@ export const mockAtencionesDiarias = [
 
 // Nuevos datos para la tabla de alertas (Casos ROJOS)
 export const mockAlertas = [
-  { 
-    id: 1, 
-    paciente: "*** (Anonimizado)", 
-    edad: 34, 
-    categoria: "ADULTO", 
-    riesgo: "Ideación activa con plan", 
-    psicologo: "Lic. Pérez", 
-    fecha: "2026-07-03" 
+  {
+    id: 1,
+    pacienteId: "1",
+    triajeId: "t-1",
+    paciente: "*** (Anonimizado)",
+    edad: 34,
+    categoria: "ADULTO",
+    riesgo: "Ideación activa con plan",
+    psicologo: "Lic. Pérez",
+    fecha: "2026-07-03",
   },
-  { 
-    id: 2, 
-    paciente: "*** (Anonimizado)", 
-    edad: 15, 
-    categoria: "ADOLESCENTE", 
-    riesgo: "Menor no acompañado", 
-    psicologo: "Lic. Gómez", 
-    fecha: "2026-07-02" 
+  {
+    id: 2,
+    pacienteId: "2",
+    triajeId: "t-2",
+    paciente: "*** (Anonimizado)",
+    edad: 15,
+    categoria: "ADOLESCENTE",
+    riesgo: "Menor no acompañado",
+    psicologo: "Lic. Gómez",
+    fecha: "2026-07-02",
   },
-  { 
-    id: 3, 
-    paciente: "*** (Anonimizado)", 
-    edad: 42, 
-    categoria: "ADULTO", 
-    riesgo: "Trauma severo + interferencia grave", 
-    psicologo: "Lic. Rodríguez", 
-    fecha: "2026-07-01" 
+  {
+    id: 3,
+    pacienteId: "3",
+    triajeId: "t-3",
+    paciente: "*** (Anonimizado)",
+    edad: 42,
+    categoria: "ADULTO",
+    riesgo: "Trauma severo + interferencia grave",
+    psicologo: "Lic. Rodríguez",
+    fecha: "2026-07-01",
   },
 ];
 
