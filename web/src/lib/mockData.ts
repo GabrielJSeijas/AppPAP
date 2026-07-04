@@ -1,6 +1,7 @@
 // web/src/lib/mockData.ts
 import type { Paciente } from "@/types/pacientes";
 import type { TriajeResumen } from "@/types/triajes";
+import type { Psicologo } from "@/types/psicologos";
 export const mockDashboardData = {
   campamento: "Refugio San José",
   psicologosActivos: 8,
@@ -191,5 +192,48 @@ export const mockTriajes: TriajeResumen[] = [
     fecha: "2026-07-03T12:45:00.000Z",
     evaluador: "Lic. Vargas",
     derivadoA: "Guía al cuidador",
+  },
+];
+
+export const mockPsicologos: Psicologo[] = [
+  {
+    id: "psi-1",
+    nombre: "Lic. Pérez",
+    email: "perez@app-pap.org",
+    rol: "PSICOLOGO",
+    estado: "ACTIVO",
+    casosAsignados: 18,
+    casosRojos: 3,
+    ultimoAcceso: "2026-07-04T09:30:00.000Z",
+  },
+  {
+    id: "psi-2",
+    nombre: "Lic. Gómez",
+    email: "gomez@app-pap.org",
+    rol: "PSICOLOGO",
+    estado: "ACTIVO",
+    casosAsignados: 12,
+    casosRojos: 2,
+    ultimoAcceso: "2026-07-04T08:45:00.000Z",
+  },
+  {
+    id: "psi-3",
+    nombre: "Lic. Rodríguez",
+    email: "rodriguez@app-pap.org",
+    rol: "COORDINADOR",
+    estado: "ACTIVO",
+    casosAsignados: 9,
+    casosRojos: 1,
+    ultimoAcceso: "2026-07-03T17:10:00.000Z",
+  },
+  {
+    id: "psi-4",
+    nombre: "Lic. Vargas",
+    email: "vargas@app-pap.org",
+    rol: "PSICOLOGO",
+    estado: "INACTIVO",
+    casosAsignados: 4,
+    casosRojos: 0,
+    ultimoAcceso: "2026-07-01T11:20:00.000Z",
   },
 ];
