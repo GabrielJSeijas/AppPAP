@@ -233,6 +233,27 @@ export default async function PsicologosPage({
             </p>
           </div>
 
+          {psicologos.length === 0 ? (
+            <div className="p-8 text-center">
+              <p className="text-sm font-semibold text-gray-700">
+                No hay psicólogos que coincidan con los filtros.
+              </p>
+
+              <p className="mt-1 text-sm text-gray-500">
+                Prueba cambiando el rol o el estado seleccionado.
+              </p>
+
+              <div className="mt-5">
+                <Link
+                  href="/admin/psicologos"
+                  className="inline-flex rounded-xl border border-gray-200 bg-white px-5 py-2.5 text-sm font-semibold text-gray-700 shadow-sm transition hover:bg-gray-50"
+                >
+                  Limpiar filtros
+                </Link>
+              </div>
+            </div>
+          ) : (
+
           <div className="overflow-x-auto">
             <table className="w-full min-w-[900px] text-left text-sm">
               <thead className="border-b border-gray-200 bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
@@ -321,6 +342,7 @@ export default async function PsicologosPage({
               </tbody>
             </table>
           </div>
+          )}
         </section>
       </div>
     </AppShell>
