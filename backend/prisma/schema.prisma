@@ -1,8 +1,219 @@
+// ============================================================
+// App PAP — Schema de Prisma
+// Plataforma de reporte psicológico post-terremoto (Venezuela)
+// Basado en: historia del caso (llenado único), cuestionarios de
+// triaje A (adultos) y B (NNA), semáforo, dashboard por campamento
+// ============================================================
+
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
+}
+
+// ---------- ENUMS ----------
+
+enum Role {
+  PSICOLOGO
+  SUPERVISOR // supervisor de equipo: ve pruebas proyectivas de su equipo
+  ADMIN      // coordinador de campamento: registra psicólogos, ve dashboard
+}
+
+enum Sexo {
+  FEMENINO
+  MASCULINO
+}
+
+enum Categoria {
+  NINO         // 0-10 años
+  ADOLESCENTE  // 11-17 años
+  ADULTO       // 18+
+  PERSONAL     // personal del campamento
+}
+
+enum StatusCaso {
+  PAP                 // Primeros Auxilios Psicológicos
+  INTERVENCION_CRISIS
+  PSICOTERAPIA_BREVE
+  SEGUIMIENTO
+  REFERIDO
+}
+
+enum Sintoma {
+  DEPRESION
+  ANSIEDAD
+  TRAUMA
+  DOLOR_FISICO
+  NA
+}
+
+enum TipoCuestionario {
+  ADULTOS // Cuestionario A (18+)
+  NNA     // Cuestionario B (niños, niñas y adolescentes)
+}
+
+enum ResultadoTriaje {
+  VERDE
+  AMARILLO
+  ROJO
+}
+
+enum TipoArchivo {
+  PDF
+  FOTO
+}
+
+// ---------- MODELOS ----------
+
+model Campamento {
+  id          String        @id @default(uuid())
+  nombre      String        @unique
+  sector      String?
+  createdAt   DateTime      @default(now())
+
+  psicologos  Psicologo[]
+  pacientes   Paciente[]
+}
+
+model User {
+  id           String     @id @default(uuid())
+  email        String     @unique
+  passwordHash String
+  role         Role       @default(PSICOLOGO)
+  isActive     Boolean    @default(true)
+  createdAt    DateTime   @default(now())
+
+  psicologo    Psicologo?
+  auditLogs    AuditLog[]
+}
+
+model Psicologo {
+  id              String      @id @default(uuid())
+  nombre          String
+  titulo          String
+  numeroPsicologo String      @unique
+  cedula          String      @unique
+  especializacion String
+  comision        String      // área en la que trabaja
+
+  user            User        @relation(fields: [userId], references: [id])
+  userId          String      @unique
+
+  campamento      Campamento? @relation(fields: [campamentoId], references: [id])
+  campamentoId    String?
+
+  // supervisor de equipo (auto-relación)
+  supervisor      Psicologo?  @relation("Equipo", fields: [supervisorId], references: [id])
+  supervisorId    String?
+  equipo          Psicologo[] @relation("Equipo")
+
+  pacientes       Paciente[]
+  triajes         Triaje[]
+  pruebas         PruebaProyectiva[]
+}
+
+// Historia del caso: se llena UNA sola vez por paciente
+model Paciente {
+  id                  String      @id @default(uuid())
+  nombre              String
+  edad                Int
+  sexo                Sexo
+  sectorVivienda      String      // sector donde vive/vivía
+  categoria           Categoria
+  motivoConsulta      String      // motivo de consulta o preocupación actual
+  status              StatusCaso
+  necesidades         String?     // necesidades detectadas
+  sintomas            Sintoma[]   // síntomas más frecuentes (multi-selección)
+  riesgoSuicida       Boolean     @default(false)
+
+  campamento          Campamento  @relation(fields: [campamentoId], references: [id])
+  campamentoId        String
+
+  psicologo           Psicologo   @relation(fields: [psicologoId], references: [id])
+  psicologoId         String
+
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+
+  triajes             Triaje[]
+  pruebas             PruebaProyectiva[]
+}
+
+// Cuestionario de triaje aplicado (A o B) — puede haber varios por paciente
+model Triaje {
+  id                String           @id @default(uuid())
+  tipo              TipoCuestionario
+  fecha             DateTime         @default(now())
+
+  // Respuestas completas del cuestionario (estructura flexible):
+  // Adultos: chequeoSeguridad{}, animoAnsiedad{i1..i4}, trauma{i5..i7},
+  //          riesgoSuicida{i8,i9,plan,intencion,preparacion}, funcionamiento{i10}, termometro
+  // NNA:     cuidador{c1..c3}, autorreporte{n1..n7}, menorNoAcompanado, cuidadorEnRojo
+  respuestas        Json
+
+  // Puntuaciones calculadas por el backend (según reglas del documento)
+  scoreDepresion    Int?     // ítems 1-2 (positivo >= 3)
+  scoreAnsiedad     Int?     // ítems 3-4 (positivo >= 3)
+  scoreTrauma       Int?     // ítems 5-7 (positivo >= 2 "Sí") / NNA: "muchas veces"
+  interferencia     Int?     // ítem 10 (0-3)
+  termometro        Int?     // 0-10 (>= 5 = malestar significativo)
+
+  resultadoCalculado ResultadoTriaje // lo calcula el sistema con las reglas del doc
+  resultadoFinal     ResultadoTriaje // puede ser override manual del psicólogo
+  overrideManual     Boolean         @default(false)
+  notasOverride      String?
+
+  derivadoA         String?
+
+  paciente          Paciente   @relation(fields: [pacienteId], references: [id])
+  pacienteId        String
+  psicologo         Psicologo  @relation(fields: [psicologoId], references: [id])
+  psicologoId       String
+
+  alertas           Alerta[]
+}
+
+// Alerta generada cuando un triaje resulta ROJO
+model Alerta {
+  id          String    @id @default(uuid())
+  triaje      Triaje    @relation(fields: [triajeId], references: [id])
+  triajeId    String
+  mensaje     String
+  emailEnviado Boolean  @default(false)
+  atendida    Boolean   @default(false)
+  atendidaEn  DateTime?
+  createdAt   DateTime  @default(now())
+}
+
+// Pruebas proyectivas (PDF o fotos) — visibles solo para el
+// terapeuta responsable y el supervisor de su equipo
+model PruebaProyectiva {
+  id          String      @id @default(uuid())
+  titulo      String
+  tipo        TipoArchivo
+  storageKey  String      // key del archivo en Cloudflare R2
+  mimeType    String
+  sizeBytes   Int
+
+  paciente    Paciente    @relation(fields: [pacienteId], references: [id])
+  pacienteId  String
+  terapeuta   Psicologo   @relation(fields: [terapeutaId], references: [id])
+  terapeutaId String
+
+  createdAt   DateTime    @default(now())
+}
+
+// Auditoría: quién vio/creó/editó qué (dato clínico sensible)
+model AuditLog {
+  id         String   @id @default(uuid())
+  user       User     @relation(fields: [userId], references: [id])
+  userId     String
+  accion     String   // p.ej. "VIEW_PACIENTE", "CREATE_TRIAJE", "DOWNLOAD_PRUEBA"
+  entidad    String   // p.ej. "Paciente"
+  entidadId  String
+  createdAt  DateTime @default(now())
+
+  @@index([entidad, entidadId])
 }
