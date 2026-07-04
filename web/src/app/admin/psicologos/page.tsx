@@ -1,12 +1,39 @@
+import Link from "next/link";
 import { ShieldAlert, UserCheck, UserX, UsersRound } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { mockPsicologos } from "@/lib/mockData";
+
+type PsicologosPageProps = {
+  searchParams: Promise<{
+    rol?: string;
+    estado?: string;
+  }>;
+};
+
+type RolFiltro = "TODOS" | "PSICOLOGO" | "COORDINADOR" | "ADMIN";
+type EstadoFiltro = "TODOS" | "ACTIVO" | "INACTIVO";
 
 function formatDate(value: string) {
   return new Intl.DateTimeFormat("es-VE", {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(new Date(value));
+}
+
+function normalizeRol(value?: string): RolFiltro {
+  if (value === "PSICOLOGO" || value === "COORDINADOR" || value === "ADMIN") {
+    return value;
+  }
+
+  return "TODOS";
+}
+
+function normalizeEstado(value?: string): EstadoFiltro {
+  if (value === "ACTIVO" || value === "INACTIVO") {
+    return value;
+  }
+
+  return "TODOS";
 }
 
 function getEstadoClass(estado: string) {
@@ -29,11 +56,30 @@ function getRolClass(rol: string) {
   return "bg-gray-100 text-gray-700";
 }
 
-export default function PsicologosPage() {
-  const psicologos = [...mockPsicologos].sort(
-    (a, b) => b.casosRojos - a.casosRojos
-  );
+export default async function PsicologosPage({
+  searchParams,
+}: PsicologosPageProps) {
+  const params = await searchParams;
 
+  const rolFiltro = normalizeRol(params.rol);
+  const estadoFiltro = normalizeEstado(params.estado);
+
+  const psicologos = [...mockPsicologos]
+    .filter((psicologo) => {
+      if (rolFiltro === "TODOS") {
+        return true;
+      }
+
+      return psicologo.rol === rolFiltro;
+    })
+    .filter((psicologo) => {
+      if (estadoFiltro === "TODOS") {
+        return true;
+      }
+
+      return psicologo.estado === estadoFiltro;
+    })
+    .sort((a, b) => b.casosRojos - a.casosRojos);
   const activos = psicologos.filter(
     (psicologo) => psicologo.estado === "ACTIVO"
   ).length;
@@ -120,6 +166,62 @@ export default function PsicologosPage() {
             </div>
           </div>
         </section>
+
+        <form
+          method="get"
+          className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm"
+        >
+          <div className="grid gap-4 md:grid-cols-3">
+            <div>
+              <label className="text-sm font-semibold text-gray-700">
+                Rol
+              </label>
+
+              <select
+                name="rol"
+                defaultValue={rolFiltro}
+                className="mt-2 w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-50"
+              >
+                <option value="TODOS">Todos</option>
+                <option value="PSICOLOGO">Psicólogo</option>
+                <option value="COORDINADOR">Coordinador</option>
+                <option value="ADMIN">Admin</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="text-sm font-semibold text-gray-700">
+                Estado
+              </label>
+
+              <select
+                name="estado"
+                defaultValue={estadoFiltro}
+                className="mt-2 w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-50"
+              >
+                <option value="TODOS">Todos</option>
+                <option value="ACTIVO">Activo</option>
+                <option value="INACTIVO">Inactivo</option>
+              </select>
+            </div>
+
+            <div className="flex items-end gap-3">
+              <button
+                type="submit"
+                className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
+              >
+                Filtrar
+              </button>
+
+              <Link
+                href="/admin/psicologos"
+                className="rounded-xl border border-gray-200 bg-white px-5 py-2.5 text-sm font-semibold text-gray-700 shadow-sm transition hover:bg-gray-50"
+              >
+                Limpiar
+              </Link>
+            </div>
+          </div>
+        </form>
 
         <section className="rounded-2xl border border-gray-200 bg-white shadow-sm">
           <div className="border-b border-gray-100 px-6 py-5">
