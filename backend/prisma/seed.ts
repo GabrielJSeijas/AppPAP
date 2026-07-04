@@ -8,6 +8,12 @@ const prisma = new PrismaClient({ adapter });
 const SALT_ROUNDS = 10;
 
 async function main() {
+  const campamento = await prisma.campamento.upsert({
+    where: { nombre: 'Campamento Principal' },
+    update: {},
+    create: { nombre: 'Campamento Principal' },
+  });
+
   const passwordHash = await bcrypt.hash('Admin123!', SALT_ROUNDS);
 
   const admin = await prisma.user.upsert({
@@ -20,7 +26,12 @@ async function main() {
     },
   });
 
-  console.log('Usuario ADMIN de prueba listo:', admin.email, '(password: Admin123!)');
+  console.log('Campamento listo:', campamento.nombre);
+  console.log(
+    'Usuario ADMIN de prueba listo:',
+    admin.email,
+    '(password: Admin123!)',
+  );
 }
 
 main()
