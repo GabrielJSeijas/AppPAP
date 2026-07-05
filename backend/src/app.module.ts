@@ -6,6 +6,7 @@ import { AuthModule } from './auth/auth.module';
 import { PacientesModule } from './pacientes/pacientes.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { PsicologosModule } from './psicologos/psicologos.module';
+import { TriajesModule } from './triajes/triajes.module';
 
 @Module({
   imports: [
@@ -14,6 +15,7 @@ import { PsicologosModule } from './psicologos/psicologos.module';
     AuthModule,
     PsicologosModule,
     PacientesModule,
+    TriajesModule,
   ],
   controllers: [AppController],
   providers: [AppService],
