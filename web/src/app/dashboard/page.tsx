@@ -1,26 +1,93 @@
 "use client";
 
+<<<<<<< Updated upstream
+=======
+import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+>>>>>>> Stashed changes
 import { Users, AlertTriangle, Activity, ShieldCheck } from 'lucide-react';
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
   PieChart, Pie, Cell,
   LineChart, Line, Legend
 } from 'recharts';
-import { mockDashboardData, mockAtencionesDiarias, mockAlertas } from '@/lib/mockData';
+import { AppShell } from '@/components/layout/AppShell';
+import { useCampamento } from '@/contexts/CampamentoContext';
 
-// Colores para los gráficos
-const COLORS_PIE = ['#ec4899', '#3b82f6']; // Rosa para Femenino, Azul para Masculino
-const COLORS_LINE = {
-  ninos: '#10b981',       // Verde
-  adolescentes: '#f59e0b', // Amarillo
-  adultos: '#6366f1',      // Índigo
-  personal: '#6b7280'      // Gris
+// Mock data por campamento
+const mockDashboardData: Record<string, any> = {
+  "camp-1": {
+    campamento: "Refugio San José",
+    psicologosActivos: 8,
+    atendidosHoy: { ninos: 4, adolescentes: 2, adultos: 11, personal: 1 },
+    totalPacientes: 156,
+    distribucionSexo: [
+      { name: "FEMENINO", value: 90 },
+      { name: "MASCULINO", value: 66 },
+    ],
+    sintomasFrecuentes: [
+      { sintoma: "ANSIEDAD", count: 70 },
+      { sintoma: "DEPRESION", count: 40 },
+      { sintoma: "TRAUMA", count: 25 },
+    ],
+    semaforo: { VERDE: 100, AMARILLO: 45, ROJO: 11 },
+  },
+  "camp-2": {
+    campamento: "Refugio La Esperanza",
+    psicologosActivos: 5,
+    atendidosHoy: { ninos: 2, adolescentes: 1, adultos: 8, personal: 0 },
+    totalPacientes: 89,
+    distribucionSexo: [
+      { name: "FEMENINO", value: 52 },
+      { name: "MASCULINO", value: 37 },
+    ],
+    sintomasFrecuentes: [
+      { sintoma: "ANSIEDAD", count: 45 },
+      { sintoma: "TRAUMA", count: 30 },
+      { sintoma: "DEPRESION", count: 20 },
+    ],
+    semaforo: { VERDE: 60, AMARILLO: 22, ROJO: 7 },
+  },
+  "camp-3": {
+    campamento: "Refugio El Paraíso",
+    psicologosActivos: 12,
+    atendidosHoy: { ninos: 6, adolescentes: 4, adultos: 15, personal: 2 },
+    totalPacientes: 234,
+    distribucionSexo: [
+      { name: "FEMENINO", value: 130 },
+      { name: "MASCULINO", value: 104 },
+    ],
+    sintomasFrecuentes: [
+      { sintoma: "DEPRESION", count: 95 },
+      { sintoma: "ANSIEDAD", count: 80 },
+      { sintoma: "TRAUMA", count: 60 },
+    ],
+    semaforo: { VERDE: 150, AMARILLO: 60, ROJO: 24 },
+  },
 };
 
-export default function DashboardPage() {
-  const data = mockDashboardData;
+const mockAtencionesDiarias = [
+  { fecha: "Lun", ninos: 4, adolescentes: 2, adultos: 11, personal: 1 },
+  { fecha: "Mar", ninos: 6, adolescentes: 3, adultos: 9, personal: 0 },
+  { fecha: "Mie", ninos: 2, adolescentes: 5, adultos: 12, personal: 2 },
+  { fecha: "Jue", ninos: 5, adolescentes: 1, adultos: 10, personal: 1 },
+  { fecha: "Vie", ninos: 8, adolescentes: 4, adultos: 15, personal: 0 },
+  { fecha: "Sab", ninos: 3, adolescentes: 2, adultos: 8, personal: 1 },
+  { fecha: "Dom", ninos: 1, adolescentes: 1, adultos: 5, personal: 0 },
+];
 
+const COLORS_PIE = ['#ec4899', '#3b82f6'];
+const COLORS_LINE = {
+  ninos: '#10b981',
+  adolescentes: '#f59e0b',
+  adultos: '#6366f1',
+  personal: '#6b7280'
+};
+
+// Componente principal (sin el hook)
+export default function DashboardPage() {
   return (
+<<<<<<< Updated upstream
     <div className="min-h-screen bg-gray-50 p-4 md:p-8">
       {/* Encabezado */}
       <header className="mb-8 flex flex-col md:flex-row md:items-center md:justify-between">
@@ -157,18 +224,126 @@ export default function DashboardPage() {
         </div>
       </div>
     </div>
+=======
+    <AppShell>
+      <DashboardContent />
+    </AppShell>
+>>>>>>> Stashed changes
   );
 }
 
-// Componente auxiliar para las tarjetas de KPI
+// Componente interno que usa el hook (dentro del AppShell)
+function DashboardContent() {
+  const router = useRouter();
+  const { campamentoActual } = useCampamento();
+  
+  // Verificar rol al cargar
+  useEffect(() => {
+    const cookies = document.cookie.split("; ");
+    const roleCookie = cookies.find(c => c.startsWith("app_pap_mock_role="));
+    
+    if (roleCookie) {
+      const role = roleCookie.split("=")[1];
+      if (role === "PSICOLOGO") {
+        router.push("/pacientes");
+      }
+    }
+  }, [router]);
+  
+  const data = mockDashboardData[campamentoActual.id];
+
+  return (
+    <>
+      {/* Encabezado */}
+      <header className="mb-6">
+        <h1 className="text-2xl font-bold text-gray-900">Dashboard</h1>
+        <p className="text-sm text-gray-500 mt-1">
+          {data.campamento} • Vista de supervisión
+        </p>
+      </header>
+
+      {/* KPIs */}
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
+        <KPICard title="Total Pacientes" value={data.totalPacientes} icon={<Users className="w-5 h-5 text-blue-500" />} color="bg-blue-50" />
+        <KPICard title="Atendidos Hoy" value={data.atendidosHoy.ninos + data.atendidosHoy.adolescentes + data.atendidosHoy.adultos + data.atendidosHoy.personal} icon={<Activity className="w-5 h-5 text-green-500" />} color="bg-green-50" />
+        <KPICard title="Psicólogos Activos" value={data.psicologosActivos} icon={<ShieldCheck className="w-5 h-5 text-purple-500" />} color="bg-purple-50" />
+        <KPICard title="Casos en Rojo" value={data.semaforo.ROJO} icon={<AlertTriangle className="w-5 h-5 text-red-500" />} color="bg-red-50" isAlert />
+      </div>
+
+      {/* Gráficos */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
+        <div className="lg:col-span-2 bg-white p-6 rounded-xl border border-gray-200">
+          <h2 className="text-lg font-semibold text-gray-800 mb-4">Síntomas más frecuentes</h2>
+          <div className="h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={data.sintomasFrecuentes}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+                <XAxis dataKey="sintoma" stroke="#6b7280" fontSize={12} />
+                <YAxis stroke="#6b7280" fontSize={12} />
+                <Tooltip contentStyle={{ backgroundColor: '#fff', border: '1px solid #e5e7eb', borderRadius: '8px', fontSize: '13px' }} />
+                <Bar dataKey="count" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        <div className="bg-white p-6 rounded-xl border border-gray-200">
+          <h2 className="text-lg font-semibold text-gray-800 mb-4">Distribución por Sexo</h2>
+          <div className="h-64 flex items-center justify-center">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={data.distribucionSexo}
+                  cx="50%"
+                  cy="50%"
+                  innerRadius={50}
+                  outerRadius={75}
+                  paddingAngle={3}
+                  dataKey="value"
+                  label={({ name, value }) => `${name}: ${value}`}
+                >
+                  {data.distribucionSexo.map((entry: any, index: number) => (
+                    <Cell key={`cell-${index}`} fill={COLORS_PIE[index % COLORS_PIE.length]} />
+                  ))}
+                </Pie>
+                <Tooltip />
+              </PieChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      </div>
+
+      {/* Línea de tiempo */}
+      <div className="bg-white p-6 rounded-xl border border-gray-200">
+        <h2 className="text-lg font-semibold text-gray-800 mb-4">Atenciones diarias (Últimos 7 días)</h2>
+        <div className="h-72">
+          <ResponsiveContainer width="100%" height="100%">
+            <LineChart data={mockAtencionesDiarias}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+              <XAxis dataKey="fecha" stroke="#6b7280" fontSize={12} />
+              <YAxis stroke="#6b7280" fontSize={12} />
+              <Tooltip contentStyle={{ backgroundColor: '#fff', border: '1px solid #e5e7eb', borderRadius: '8px', fontSize: '13px' }} />
+              <Legend />
+              <Line type="monotone" dataKey="adultos" name="Adultos" stroke={COLORS_LINE.adultos} strokeWidth={2} dot={{ r: 4 }} />
+              <Line type="monotone" dataKey="adolescentes" name="Adolescentes" stroke={COLORS_LINE.adolescentes} strokeWidth={2} dot={{ r: 4 }} />
+              <Line type="monotone" dataKey="ninos" name="Niños" stroke={COLORS_LINE.ninos} strokeWidth={2} dot={{ r: 4 }} />
+              <Line type="monotone" dataKey="personal" name="Personal" stroke={COLORS_LINE.personal} strokeWidth={2} dot={{ r: 4 }} />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+    </>
+  );
+}
+
 function KPICard({ title, value, icon, color, isAlert = false }: { title: string; value: number; icon: React.ReactNode; color: string; isAlert?: boolean }) {
   return (
-    <div className={`p-6 rounded-xl shadow-sm border ${isAlert ? 'border-red-200 bg-red-50' : 'border-gray-100 bg-white'}`}>
-      <div className="flex items-center justify-between mb-4">
-        <div className={`p-3 rounded-lg ${color}`}>{icon}</div>
+    <div className={`p-5 rounded-xl border ${isAlert ? 'border-red-200 bg-red-50' : 'border-gray-200 bg-white'}`}>
+      <div className="flex items-center justify-between mb-3">
+        <div className={`p-2.5 rounded-lg ${color}`}>{icon}</div>
       </div>
-      <h3 className="text-gray-500 text-sm font-medium">{title}</h3>
-      <p className={`text-3xl font-bold mt-1 ${isAlert ? 'text-red-600' : 'text-gray-800'}`}>{value}</p>
+      <h3 className="text-gray-500 text-xs font-medium uppercase tracking-wide">{title}</h3>
+      <p className={`text-2xl font-bold mt-1 ${isAlert ? 'text-red-600' : 'text-gray-900'}`}>{value}</p>
     </div>
   );
 }
