@@ -1,4 +1,5 @@
 import { ReactNode } from "react";
+import { MobileNav } from "./MobileNav";
 import { Sidebar } from "./Sidebar";
 
 type AppShellProps = {
@@ -11,10 +12,12 @@ export function AppShell({ children }: AppShellProps) {
       <Sidebar />
 
       <main className="min-h-screen lg:pl-72">
-        <div className="px-4 py-6 sm:px-6 lg:px-8">
+        <div className="px-4 pb-24 pt-6 sm:px-6 lg:px-8 lg:pb-6">
           {children}
         </div>
       </main>
+
+      <MobileNav />
     </div>
   );
 }
