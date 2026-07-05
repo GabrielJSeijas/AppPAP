@@ -5,8 +5,8 @@ on:
     branches: [ "main", "develop" ]
 
 jobs:
-  frontend:
-    name: Frontend Build
+  build-frontend:
+    name: Frontend (Next.js)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -22,16 +22,16 @@ jobs:
         with:
           version: 9
 
-      - name: Install and Build Frontend
-        run: |
-          cd web
-          pnpm install
-          pnpm build
+      - name: Install dependencies
+        run: pnpm install
+
+      - name: Build Frontend
+        run: pnpm --filter web build
         env:
           NEXT_PUBLIC_API_URL: http://localhost:3001/api
 
-  backend:
-    name: Backend Build
+  build-backend:
+    name: Backend (NestJS)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -47,11 +47,11 @@ jobs:
         with:
           version: 9
 
-      - name: Install and Build Backend
-        run: |
-          cd backend
-          pnpm install
-          pnpm build
+      - name: Install dependencies
+        run: pnpm install
+
+      - name: Build Backend
+        run: pnpm --filter backend build
         env:
           DATABASE_URL: "postgresql://user:password@localhost:5432/dbname"
           JWT_SECRET: "super_secret_key_for_ci"
