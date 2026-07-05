@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   Activity,
   AlertTriangle,
   BarChart3,
   FileText,
   HeartPulse,
+  LogOut,
   User,
   Users,
 } from "lucide-react";
@@ -48,6 +49,16 @@ const navigation = [
 export function Sidebar() {
   const pathname = usePathname();
 
+  const router = useRouter();
+
+  function handleLogout() {
+    document.cookie =
+      "app_pap_mock_session=; path=/; max-age=0; SameSite=Lax";
+
+    router.replace("/login");
+    router.refresh();
+  }
+
   return (
     <aside className="fixed inset-y-0 left-0 z-40 hidden w-72 border-r border-gray-200 bg-white lg:block">
       <div className="flex h-full flex-col">
@@ -87,7 +98,7 @@ export function Sidebar() {
           })}
         </nav>
 
-        <div className="border-t border-gray-100 p-4">
+        <div className="space-y-3 border-t border-gray-100 p-4">
           <div className="rounded-xl bg-gray-50 p-4">
             <p className="text-sm font-semibold text-gray-900">
               Refugio San José
@@ -96,6 +107,15 @@ export function Sidebar() {
               Vista de supervisión
             </p>
           </div>
+
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 shadow-sm transition hover:bg-gray-50"
+          >
+            <LogOut className="h-4 w-4" />
+            Cerrar sesión
+          </button>
         </div>
       </div>
     </aside>
