@@ -1,12 +1,22 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Lock, Mail, ShieldCheck } from "lucide-react";
 
 export default function LoginPage() {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
+
+  useEffect(() => {
+    const hasSession = document.cookie
+      .split("; ")
+      .some((cookie) => cookie.startsWith("app_pap_mock_session="));
+
+    if (hasSession) {
+      router.replace("/dashboard");
+    }
+  }, [router]);
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -15,7 +25,10 @@ export default function LoginPage() {
 
     // Mock temporal hasta conectar POST /auth/login
     setTimeout(() => {
-      router.push("/dashboard");
+      document.cookie =
+        "app_pap_mock_session=true; path=/; max-age=86400; SameSite=Lax";
+
+      router.replace("/dashboard");
     }, 700);
   }
 
