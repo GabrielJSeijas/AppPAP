@@ -1,4 +1,5 @@
 // web/src/lib/mockData.ts
+import type { PruebaPaciente } from "@/types/pruebas";
 import type { Paciente } from "@/types/pacientes";
 import type { TriajeResumen } from "@/types/triajes";
 import type { Psicologo } from "@/types/psicologos";
@@ -255,5 +256,44 @@ export const mockPsicologos: Psicologo[] = [
     casosAsignados: 4,
     casosRojos: 0,
     ultimoAcceso: "2026-07-01T11:20:00.000Z",
+  },
+];
+
+export const mockPruebas: PruebaPaciente[] = [
+  {
+    id: "pr-1",
+    pacienteId: "2",
+    tipo: "DIBUJO_LIBRE",
+    titulo: "Dibujo libre posterior al terremoto",
+    descripcion: "Registro gráfico realizado durante sesión inicial.",
+    archivoNombre: "dibujo-libre-paciente-2.jpg",
+    estado: "EN_REVISION",
+    evaluador: "Lic. Gómez",
+    fecha: "2026-07-03T11:20:00.000Z",
+    observaciones: "Se observa contenido relacionado con separación del cuidador.",
+  },
+  {
+    id: "pr-2",
+    pacienteId: "4",
+    tipo: "FAMILIA",
+    titulo: "Dibujo de la familia",
+    descripcion: "Prueba proyectiva aplicada a NNA.",
+    archivoNombre: "familia-paciente-4.png",
+    estado: "REVISADA",
+    evaluador: "Lic. Vargas",
+    fecha: "2026-07-03T13:10:00.000Z",
+    observaciones: "Requiere acompañamiento al cuidador.",
+  },
+  {
+    id: "pr-3",
+    pacienteId: "1",
+    tipo: "RELATO",
+    titulo: "Relato breve del evento",
+    descripcion: "Narrativa escrita sobre experiencia durante el sismo.",
+    archivoNombre: "relato-paciente-1.pdf",
+    estado: "REGISTRADA",
+    evaluador: "Lic. Pérez",
+    fecha: "2026-07-04T09:00:00.000Z",
+    observaciones: "",
   },
 ];
