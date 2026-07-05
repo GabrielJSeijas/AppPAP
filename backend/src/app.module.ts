@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
+import { PacientesModule } from './pacientes/pacientes.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { PsicologosModule } from './psicologos/psicologos.module';
 
@@ -12,6 +13,7 @@ import { PsicologosModule } from './psicologos/psicologos.module';
     PrismaModule,
     AuthModule,
     PsicologosModule,
+    PacientesModule,
   ],
   controllers: [AppController],
   providers: [AppService],
