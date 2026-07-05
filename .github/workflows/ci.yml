@@ -5,21 +5,17 @@ on:
     branches: [ "main", "develop" ]
 
 jobs:
-  # Trabajo 1: Frontend
   build-frontend:
     name: Frontend (Next.js)
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: ./web
     steps:
       - name: Checkout código
         uses: actions/checkout@v4
 
-      - name: Configurar Node.js 20
+      - name: Configurar Node.js 24
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
 
       - name: Instalar pnpm
         uses: pnpm/action-setup@v4
@@ -27,30 +23,26 @@ jobs:
           version: 9
 
       - name: Instalar dependencias
-        # --ignore-scripts evita que pnpm pida 'approve-builds' en la CI
-        run: pnpm install --frozen-lockfile --ignore-scripts
+        working-directory: ./web
+        run: pnpm install
 
       - name: Construir proyecto (Build)
+        working-directory: ./web
         run: pnpm build
         env:
-          # Variables falsas para que Next.js compile sin quejarse
           NEXT_PUBLIC_API_URL: http://localhost:3001/api
 
-  # Trabajo 2: Backend
   build-backend:
     name: Backend (NestJS)
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: ./backend
     steps:
       - name: Checkout código
         uses: actions/checkout@v4
 
-      - name: Configurar Node.js 20
+      - name: Configurar Node.js 24
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
 
       - name: Instalar pnpm
         uses: pnpm/action-setup@v4
@@ -58,12 +50,13 @@ jobs:
           version: 9
 
       - name: Instalar dependencias
-        run: pnpm install --frozen-lockfile --ignore-scripts
+        working-directory: ./backend
+        run: pnpm install
 
       - name: Construir proyecto (Build)
+        working-directory: ./backend
         run: pnpm build
         env:
-          # Variables falsas para que Prisma y NestJS puedan generar el cliente y compilar
           DATABASE_URL: "postgresql://dummy:dummy@localhost:5432/dummy?schema=public"
           JWT_SECRET: "dummy_secret_for_ci_pipeline"
           BREVO_API_KEY: "dummy_brevo_key"
