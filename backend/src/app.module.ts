@@ -4,6 +4,7 @@ import { AlertasModule } from './alertas/alertas.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
+import { DashboardModule } from './dashboard/dashboard.module';
 import { PacientesModule } from './pacientes/pacientes.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { PsicologosModule } from './psicologos/psicologos.module';
@@ -18,6 +19,7 @@ import { TriajesModule } from './triajes/triajes.module';
     PacientesModule,
     TriajesModule,
     AlertasModule,
+    DashboardModule,
   ],
   controllers: [AppController],
   providers: [AppService],
