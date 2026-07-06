@@ -8,6 +8,7 @@ import { AuthModule } from './auth/auth.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { PacientesModule } from './pacientes/pacientes.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { PruebasModule } from './pruebas/pruebas.module';
 import { PsicologosModule } from './psicologos/psicologos.module';
 import { TriajesModule } from './triajes/triajes.module';
 
@@ -22,6 +23,7 @@ import { TriajesModule } from './triajes/triajes.module';
     TriajesModule,
     AlertasModule,
     DashboardModule,
+    PruebasModule,
   ],
   controllers: [AppController],
   providers: [AppService],
