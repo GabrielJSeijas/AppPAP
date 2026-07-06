@@ -7,6 +7,7 @@ import {
   Post,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { AuditLog } from '../audit/decorators/audit-log.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.type';
 import { CreateTriajeDto } from './dto/create-triaje.dto';
@@ -18,6 +19,7 @@ import { TriajesService } from './triajes.service';
 export class PacientesTriajesController {
   constructor(private readonly triajesService: TriajesService) {}
 
+  @AuditLog('CREATE_TRIAJE', 'Triaje')
   @Post()
   create(
     @Param('pacienteId', ParseUUIDPipe) pacienteId: string,

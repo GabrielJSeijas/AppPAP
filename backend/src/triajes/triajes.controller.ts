@@ -7,6 +7,7 @@ import {
   Patch,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { AuditLog } from '../audit/decorators/audit-log.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.type';
 import { OverrideTriajeDto } from './dto/override-triaje.dto';
@@ -18,6 +19,7 @@ import { TriajesService } from './triajes.service';
 export class TriajesController {
   constructor(private readonly triajesService: TriajesService) {}
 
+  @AuditLog('VIEW_TRIAJE', 'Triaje')
   @Get(':id')
   findOne(
     @Param('id', ParseUUIDPipe) id: string,
@@ -26,6 +28,7 @@ export class TriajesController {
     return this.triajesService.findOne(id, user);
   }
 
+  @AuditLog('OVERRIDE_TRIAJE', 'Triaje')
   @Patch(':id/override')
   override(
     @Param('id', ParseUUIDPipe) id: string,

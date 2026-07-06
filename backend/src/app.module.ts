@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { AlertasModule } from './alertas/alertas.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { AuditModule } from './audit/audit.module';
 import { AuthModule } from './auth/auth.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { PacientesModule } from './pacientes/pacientes.module';
@@ -15,6 +16,7 @@ import { TriajesModule } from './triajes/triajes.module';
     ConfigModule.forRoot({ isGlobal: true }),
     PrismaModule,
     AuthModule,
+    AuditModule,
     PsicologosModule,
     PacientesModule,
     TriajesModule,

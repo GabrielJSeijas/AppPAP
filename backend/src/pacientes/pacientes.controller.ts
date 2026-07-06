@@ -9,6 +9,7 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { AuditLog } from '../audit/decorators/audit-log.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.type';
 import { CreatePacienteDto } from './dto/create-paciente.dto';
@@ -22,6 +23,7 @@ import { PacientesService } from './pacientes.service';
 export class PacientesController {
   constructor(private readonly pacientesService: PacientesService) {}
 
+  @AuditLog('CREATE_PACIENTE', 'Paciente')
   @Post()
   create(
     @Body() dto: CreatePacienteDto,
@@ -38,6 +40,7 @@ export class PacientesController {
     return this.pacientesService.findAll(query, user);
   }
 
+  @AuditLog('VIEW_PACIENTE', 'Paciente')
   @Get(':id')
   findOne(
     @Param('id', ParseUUIDPipe) id: string,
@@ -46,6 +49,7 @@ export class PacientesController {
     return this.pacientesService.findOne(id, user);
   }
 
+  @AuditLog('UPDATE_PACIENTE', 'Paciente')
   @Patch(':id')
   update(
     @Param('id', ParseUUIDPipe) id: string,
