@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { AlertasModule } from './alertas/alertas.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
@@ -16,6 +17,7 @@ import { TriajesModule } from './triajes/triajes.module';
     PsicologosModule,
     PacientesModule,
     TriajesModule,
+    AlertasModule,
   ],
   controllers: [AppController],
   providers: [AppService],
