@@ -520,12 +520,12 @@ export default function PsicologosPage() {
                       </td>
 
                       <td className="px-6 py-4 text-right">
-                        <button
-                          type="button"
+                        <Link
+                          href={`/admin/psicologos/${psicologo.id}/editar`}
                           className="font-semibold text-blue-600 hover:text-blue-700"
                         >
                           Editar
-                        </button>
+                        </Link>
                       </td>
                     </tr>
                   ))}
