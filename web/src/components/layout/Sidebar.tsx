@@ -1,12 +1,21 @@
 "use client";
+
+import { useEffect, useState } from "react";
 import { clearSession } from "@/services/session";
+import {
+  canViewAlertas,
+  canViewDashboard,
+  canViewPacientes,
+  canViewPsicologos,
+  getCurrentUserRole,
+  type UserRole,
+} from "@/services/permissions";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Activity,
   AlertTriangle,
   BarChart3,
-  FileText,
   HeartPulse,
   LogOut,
   User,
@@ -18,43 +27,59 @@ const navigation = [
     name: "Dashboard",
     href: "/dashboard",
     icon: BarChart3,
+    canView: canViewDashboard,
   },
   {
     name: "Pacientes",
     href: "/pacientes",
     icon: Users,
+    canView: canViewPacientes,
   },
   {
     name: "Alertas",
     href: "/alertas",
     icon: AlertTriangle,
+    canView: canViewAlertas,
   },
   {
     name: "Psicólogos",
     href: "/admin/psicologos",
     icon: HeartPulse,
-  },
-  {
-    name: "Triajes",
-    href: "/triajes",
-    icon: FileText,
+    canView: canViewPsicologos,
   },
   {
     name: "Perfil",
     href: "/perfil",
     icon: User,
+    canView: () => true,
   },
 ];
 
+function getRoleLabel(role: UserRole) {
+  if (role === "ADMIN") return "Administrador";
+  if (role === "COORDINADOR") return "Coordinador";
+  if (role === "SUPERVISOR") return "Supervisor";
+  if (role === "PSICOLOGO") return "Psicólogo";
+
+  return "Usuario";
+}
+
 export function Sidebar() {
   const pathname = usePathname();
-
   const router = useRouter();
+
+  const [role, setRole] = useState<UserRole>("UNKNOWN");
+
+  useEffect(() => {
+    setRole(getCurrentUserRole());
+  }, []);
 
   function handleLogout() {
     clearSession();
     router.replace("/login");
   }
+
+  const visibleNavigation = navigation.filter((item) => item.canView(role));
 
   return (
     <aside className="fixed inset-y-0 left-0 z-40 hidden w-72 border-r border-gray-200 bg-white lg:block">
@@ -71,7 +96,7 @@ export function Sidebar() {
         </div>
 
         <nav className="flex-1 space-y-1 px-4 py-6">
-          {navigation.map((item) => {
+          {visibleNavigation.map((item) => {
             const isActive =
               pathname === item.href || pathname.startsWith(`${item.href}/`);
 
@@ -101,7 +126,7 @@ export function Sidebar() {
               Refugio San José
             </p>
             <p className="mt-1 text-xs text-gray-500">
-              Vista de supervisión
+              {getRoleLabel(role)}
             </p>
           </div>
 
