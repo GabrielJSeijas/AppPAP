@@ -1,4 +1,5 @@
 "use client";
+import { createTriaje } from "@/services/triajes";
 import { ScaleQuestion } from "@/components/triaje/ScaleQuestion";
 import { BooleanQuestion } from "@/components/triaje/BooleanQuestion";
 import { useMemo, useState } from "react";
@@ -62,7 +63,7 @@ function estimarSemaforo(values: TriajeNnaFormValues): {
 export function NnaForm({ paciente }: NnaFormProps) {
   const router = useRouter();
   const [step, setStep] = useState(1);
-
+  const [saveError, setSaveError] = useState("");
   const {
     register,
     control,
@@ -95,19 +96,30 @@ export function NnaForm({ paciente }: NnaFormProps) {
   const values = watch();
   const resumen = useMemo(() => estimarSemaforo(values), [values]);
 
-  function onSubmit(values: TriajeNnaFormValues) {
-    const payload = {
-      tipo: "NNA",
-      respuestas: {
-        ...values,
-        derivadoA: values.derivadoA?.trim() || "",
-      },
-    };
+  async function onSubmit(values: TriajeNnaFormValues) {
+    setSaveError("");
 
-    console.log("Payload listo para POST /pacientes/:id/triajes:", payload);
+    try {
+      await createTriaje(paciente.id, {
+        tipo: "NNA",
+        respuestas: {
+          ...values,
+          derivadoA: values.derivadoA?.trim() || "",
+        },
+      });
 
-    alert("Triaje NNA validado. Payload listo para enviar al backend.");
-    router.push(`/pacientes/${paciente.id}`);
+      router.push(`/pacientes/${paciente.id}`);
+      router.refresh();
+    } catch (error) {
+      console.error("Error guardando triaje NNA:", error);
+
+      const message =
+        error instanceof Error
+          ? error.message
+          : "No se pudo guardar el triaje.";
+
+      setSaveError(message);
+    }
   }
 
   return (
@@ -152,6 +164,12 @@ export function NnaForm({ paciente }: NnaFormProps) {
           </p>
         </aside>
       </div>
+
+      {saveError ? (
+        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+          {saveError}
+        </div>
+      ) : null}
 
       <div className="rounded-2xl border border-gray-200 bg-white p-2 shadow-sm">
         <div className="grid gap-2 sm:grid-cols-4">
