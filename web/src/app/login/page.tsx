@@ -1,12 +1,18 @@
 "use client";
-
+import { saveSession } from "@/services/session";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Lock, Mail, ShieldCheck } from "lucide-react";
+import { login } from "@/services/auth";
 
 export default function LoginPage() {
   const router = useRouter();
+
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     const hasSession = document.cookie
@@ -18,18 +24,34 @@ export default function LoginPage() {
     }
   }, [router]);
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     setIsLoading(true);
+    setError("");
 
-    // Mock temporal hasta conectar POST /auth/login
-    setTimeout(() => {
-      document.cookie =
-        "app_pap_mock_session=true; path=/; max-age=86400; SameSite=Lax";
+    try {
+      const data = await login({
+        email,
+        password,
+      });
+
+      saveSession({
+        accessToken: data.accessToken,
+        user: data.user,
+      });
 
       router.replace("/dashboard");
-    }, 700);
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : "No se pudo iniciar sesión";
+
+      setError(message);
+    } finally {
+      setIsLoading(false);
+    }
   }
 
   return (
@@ -71,9 +93,12 @@ export default function LoginPage() {
 
                 <input
                   type="email"
-                  defaultValue="admin@app-pap.org"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
                   className="w-full border-0 bg-transparent text-sm text-gray-900 outline-none placeholder:text-gray-400"
-                  placeholder="correo@app-pap.org"
+                  placeholder="correo@appap.org"
+                  autoComplete="email"
+                  required
                 />
               </div>
             </div>
@@ -88,12 +113,21 @@ export default function LoginPage() {
 
                 <input
                   type="password"
-                  defaultValue="demo1234"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
                   className="w-full border-0 bg-transparent text-sm text-gray-900 outline-none placeholder:text-gray-400"
                   placeholder="••••••••"
+                  autoComplete="current-password"
+                  required
                 />
               </div>
             </div>
+
+            {error ? (
+              <div className="rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700">
+                {error}
+              </div>
+            ) : null}
 
             <button
               type="submit"
@@ -106,12 +140,12 @@ export default function LoginPage() {
 
           <div className="mt-6 rounded-2xl border border-blue-100 bg-blue-50 p-4">
             <p className="text-sm font-semibold text-blue-900">
-              Acceso mock temporal
+              Backend de prueba conectado
             </p>
 
             <p className="mt-1 text-sm leading-6 text-blue-800">
-              Por ahora este login solo redirige al dashboard. Luego se conecta
-              con <span className="font-mono">POST /auth/login</span>.
+              Este login usa el backend temporal de pruebas. La sesión todavía
+              conserva la cookie mock para no romper las rutas internas.
             </p>
           </div>
         </section>

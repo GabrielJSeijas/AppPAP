@@ -1,3 +1,7 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   Activity,
   BadgeCheck,
@@ -8,12 +12,28 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { mockPsicologos } from "@/lib/mockData";
+import { getStoredUser } from "@/services/session";
+
+type StoredUser = {
+  id?: string;
+  nombre?: string;
+  name?: string;
+  email?: string;
+  rol?: string;
+  role?: string;
+};
 
 function formatDate(value: string) {
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return "No disponible";
+  }
+
   return new Intl.DateTimeFormat("es-VE", {
     dateStyle: "medium",
     timeStyle: "short",
-  }).format(new Date(value));
+  }).format(date);
 }
 
 function getRolClass(rol: string) {
@@ -21,8 +41,12 @@ function getRolClass(rol: string) {
     return "bg-purple-100 text-purple-700";
   }
 
-  if (rol === "COORDINADOR") {
+  if (rol === "SUPERVISOR" || rol === "COORDINADOR") {
     return "bg-blue-100 text-blue-700";
+  }
+
+  if (rol === "PSICOLOGO") {
+    return "bg-teal-100 text-teal-700";
   }
 
   return "bg-gray-100 text-gray-700";
@@ -37,9 +61,72 @@ function getEstadoClass(estado: string) {
 }
 
 export default function PerfilPage() {
-  const psicologo =
-    mockPsicologos.find((item) => item.estado === "ACTIVO") ??
-    mockPsicologos[0];
+  const router = useRouter();
+  const [storedUser, setStoredUser] = useState<StoredUser | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    const user = getStoredUser() as StoredUser | null;
+
+    if (!user) {
+      router.replace("/login");
+      return;
+    }
+
+    setStoredUser(user);
+    setIsLoading(false);
+  }, [router]);
+
+  const psicologo = useMemo(() => {
+    if (!storedUser) return null;
+
+    const rol = storedUser.rol ?? storedUser.role ?? "PSICOLOGO";
+    const nombre =
+      storedUser.nombre ??
+      storedUser.name ??
+      (rol === "ADMIN" ? "Administrador App PAP" : "Usuario App PAP");
+
+    const mockByEmail = mockPsicologos.find(
+      (item) => item.email === storedUser.email
+    );
+
+    const fallbackMock =
+      mockByEmail ??
+      mockPsicologos.find((item) => item.estado === "ACTIVO") ??
+      mockPsicologos[0];
+
+    return {
+      id: storedUser.id ?? fallbackMock?.id ?? "usuario-actual",
+      nombre,
+      titulo:
+        fallbackMock?.titulo ??
+        (rol === "ADMIN"
+          ? "Administrador de plataforma"
+          : "Psicólogo registrado"),
+      email: storedUser.email ?? fallbackMock?.email ?? "No disponible",
+      rol,
+      estado: fallbackMock?.estado ?? "ACTIVO",
+      casosAsignados: fallbackMock?.casosAsignados ?? 0,
+      casosRojos: fallbackMock?.casosRojos ?? 0,
+      numeroPsicologo: fallbackMock?.numeroPsicologo ?? "No disponible",
+      cedula: fallbackMock?.cedula ?? "No disponible",
+      especializacion: fallbackMock?.especializacion ?? "No disponible",
+      comision: fallbackMock?.comision ?? "No disponible",
+      ultimoAcceso: fallbackMock?.ultimoAcceso ?? new Date().toISOString(),
+    };
+  }, [storedUser]);
+
+  if (isLoading) {
+    return (
+      <AppShell>
+        <div className="rounded-2xl border border-gray-200 bg-white p-8 text-center shadow-sm">
+          <p className="text-sm text-gray-500">
+            Cargando información de perfil...
+          </p>
+        </div>
+      </AppShell>
+    );
+  }
 
   if (!psicologo) {
     return (
@@ -166,7 +253,7 @@ export default function PerfilPage() {
                   Datos profesionales
                 </h2>
                 <p className="text-sm text-gray-500">
-                  Información de registro del psicólogo.
+                  Información de registro del usuario.
                 </p>
               </div>
             </div>
@@ -234,7 +321,7 @@ export default function PerfilPage() {
 
 type InfoItemProps = {
   label: string;
-  value: string;
+  value: string | number;
 };
 
 function InfoItem({ label, value }: InfoItemProps) {

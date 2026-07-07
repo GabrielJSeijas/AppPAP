@@ -1,5 +1,5 @@
 "use client";
-
+import { clearSession } from "@/services/session";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -52,11 +52,8 @@ export function Sidebar() {
   const router = useRouter();
 
   function handleLogout() {
-    document.cookie =
-      "app_pap_mock_session=; path=/; max-age=0; SameSite=Lax";
-
+    clearSession();
     router.replace("/login");
-    router.refresh();
   }
 
   return (
