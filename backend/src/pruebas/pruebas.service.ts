@@ -107,14 +107,17 @@ export class PruebasService {
     return psicologoId;
   }
 
-  // Acceso de solo lectura: el terapeuta responsable o su supervisor directo
-  // de equipo (Role.SUPERVISOR + Psicologo.supervisorId), según el schema:
-  // "SUPERVISOR: ve pruebas proyectivas de su equipo". No se habilita acceso
-  // de ADMIN acá a propósito: el contrato limita esta pantalla a esos dos roles.
+  // Acceso de solo lectura: el terapeuta responsable, su supervisor directo
+  // de equipo (Role.SUPERVISOR + Psicologo.supervisorId, según el schema:
+  // "SUPERVISOR: ve pruebas proyectivas de su equipo"), o ADMIN (superusuario).
   private async ensureCanView(
     paciente: { psicologoId: string },
     currentUser: AuthenticatedUser,
   ) {
+    if (currentUser.role === Role.ADMIN) {
+      return;
+    }
+
     const psicologo = currentUser.psicologo;
     if (!psicologo) {
       throw new ForbiddenException('No tienes permiso para ver estas pruebas');

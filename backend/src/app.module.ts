@@ -5,6 +5,7 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuditModule } from './audit/audit.module';
 import { AuthModule } from './auth/auth.module';
+import { CampamentosModule } from './campamentos/campamentos.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { PacientesModule } from './pacientes/pacientes.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -18,6 +19,7 @@ import { TriajesModule } from './triajes/triajes.module';
     PrismaModule,
     AuthModule,
     AuditModule,
+    CampamentosModule,
     PsicologosModule,
     PacientesModule,
     TriajesModule,
