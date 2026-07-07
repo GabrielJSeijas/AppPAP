@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import * as bcrypt from 'bcrypt';
@@ -17,11 +18,25 @@ async function main() {
   const adminPasswordHash = await bcrypt.hash('Admin123!', SALT_ROUNDS);
   const admin = await prisma.user.upsert({
     where: { email: 'admin@apppap.org' },
-    update: {},
+    update: { passwordHash: adminPasswordHash, role: 'ADMIN', isActive: true },
     create: {
       email: 'admin@apppap.org',
       passwordHash: adminPasswordHash,
       role: 'ADMIN',
+    },
+  });
+  await prisma.psicologo.upsert({
+    where: { userId: admin.id },
+    update: {},
+    create: {
+      nombre: 'Ana Rodríguez (admin)',
+      titulo: 'Coordinación',
+      numeroPsicologo: 'ADM-001',
+      cedula: 'V-00000003',
+      especializacion: 'Coordinación de campamento',
+      comision: 'Administración',
+      campamentoId: campamento.id,
+      userId: admin.id,
     },
   });
 
@@ -31,7 +46,11 @@ async function main() {
   );
   const supervisorUser = await prisma.user.upsert({
     where: { email: 'supervisor@apppap.org' },
-    update: {},
+    update: {
+      passwordHash: supervisorPasswordHash,
+      role: 'SUPERVISOR',
+      isActive: true,
+    },
     create: {
       email: 'supervisor@apppap.org',
       passwordHash: supervisorPasswordHash,
@@ -56,7 +75,11 @@ async function main() {
   const psicologoPasswordHash = await bcrypt.hash('Psicologo123!', SALT_ROUNDS);
   const psicologoUser = await prisma.user.upsert({
     where: { email: 'psicologo@apppap.org' },
-    update: {},
+    update: {
+      passwordHash: psicologoPasswordHash,
+      role: 'PSICOLOGO',
+      isActive: true,
+    },
     create: {
       email: 'psicologo@apppap.org',
       passwordHash: psicologoPasswordHash,
