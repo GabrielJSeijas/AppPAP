@@ -20,6 +20,7 @@ export async function apiFetch<T>(
   const accessToken = token ?? (auth ? getAccessToken() : null);
 
   const response = await fetch(`${API_BASE_URL}${path}`, {
+    cache: "no-store",
     ...rest,
     headers: {
       "Content-Type": "application/json",
@@ -27,6 +28,18 @@ export async function apiFetch<T>(
       ...headers,
     },
   });
+
+  if (auth && response.status === 401 && typeof window !== "undefined") {
+    localStorage.removeItem("app_pap_access_token");
+    localStorage.removeItem("app_pap_user");
+
+    document.cookie =
+      "app_pap_mock_session=; path=/; max-age=0; SameSite=Lax";
+
+    window.location.href = "/login";
+
+    throw new Error("Sesión expirada");
+  }
 
   if (!response.ok) {
     let message = `Error ${response.status}`;

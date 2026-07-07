@@ -56,3 +56,25 @@ export async function login(payload: LoginRequest): Promise<LoginResponse> {
     user: user ?? {},
   };
 }
+
+export type CurrentUserResponse = {
+  id?: string;
+  nombre?: string;
+  name?: string;
+  email?: string;
+  rol?: string;
+  role?: string;
+  estado?: string;
+  titulo?: string;
+  numeroPsicologo?: string;
+  cedula?: string;
+  especializacion?: string;
+  comision?: string;
+};
+
+export async function getCurrentUser() {
+  return apiFetch<CurrentUserResponse>("/auth/me", {
+    method: "GET",
+    auth: true,
+  });
+}

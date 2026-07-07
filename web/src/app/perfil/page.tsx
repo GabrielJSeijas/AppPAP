@@ -7,12 +7,14 @@ import {
   BadgeCheck,
   BriefcaseBusiness,
   Mail,
+  LogOut,
   Shield,
   UserRound,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { mockPsicologos } from "@/lib/mockData";
-import { getStoredUser } from "@/services/session";
+import { getStoredUser, clearSession } from "@/services/session";
+import { getCurrentUser } from "@/services/auth";
 
 type StoredUser = {
   id?: string;
@@ -65,16 +67,33 @@ export default function PerfilPage() {
   const [storedUser, setStoredUser] = useState<StoredUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  useEffect(() => {
-    const user = getStoredUser() as StoredUser | null;
+  function handleLogout() {
+    clearSession();
+    router.replace("/login");
+  }
 
-    if (!user) {
-      router.replace("/login");
-      return;
+  useEffect(() => {
+    async function loadProfile() {
+      try {
+        const user = await getCurrentUser();
+
+        setStoredUser(user);
+      } catch {
+        const fallbackUser = getStoredUser() as StoredUser | null;
+
+        if (!fallbackUser) {
+          clearSession();
+          router.replace("/login");
+          return;
+        }
+
+        setStoredUser(fallbackUser);
+      } finally {
+        setIsLoading(false);
+      }
     }
 
-    setStoredUser(user);
-    setIsLoading(false);
+    loadProfile();
   }, [router]);
 
   const psicologo = useMemo(() => {
@@ -185,12 +204,23 @@ export default function PerfilPage() {
               </div>
             </div>
 
-            <button
-              type="button"
-              className="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
-            >
-              Editar perfil
-            </button>
+            <div className="flex flex-col gap-3 sm:flex-row lg:justify-end">
+              <button
+                type="button"
+                className="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
+              >
+                Editar perfil
+              </button>
+
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-semibold text-red-700 transition hover:bg-red-100"
+              >
+                <LogOut className="h-4 w-4" />
+                Cerrar sesión
+              </button>
+            </div>
           </div>
         </div>
 

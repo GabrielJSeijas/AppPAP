@@ -40,7 +40,7 @@ export function PacientesTable({ pacientes }: PacientesTableProps) {
 
           <tbody className="divide-y divide-gray-100">
             {pacientes.map((paciente) => (
-              <tr key={paciente.id} className="hover:bg-gray-50">
+              <tr key={String(paciente.id)} className="hover:bg-gray-50">
                 <td className="px-5 py-4">
                   <div className="font-medium text-gray-900">
                     {paciente.nombre}
