@@ -1,0 +1,61 @@
+name: CI Pipeline - AppPAP
+
+on:
+  pull_request:
+    branches: [ "main", "develop" ]
+
+jobs:
+  build-frontend:
+    name: Frontend (Next.js)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Install dependencies
+        run: pnpm install
+
+      - name: Build Frontend
+        run: pnpm --filter web build
+        env:
+          NEXT_PUBLIC_API_URL: http://localhost:3001/api
+
+  build-backend:
+    name: Backend (NestJS)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Install dependencies
+        run: pnpm install
+
+      - name: Build Backend
+        run: pnpm --filter backend build
+        env:
+          DATABASE_URL: "postgresql://user:password@localhost:5432/dbname"
+          JWT_SECRET: "super_secret_key_for_ci"
+          BREVO_API_KEY: "dummy"
+          R2_ACCESS_KEY: "dummy"
+          R2_SECRET_KEY: "dummy"
+          R2_BUCKET_NAME: "dummy"
