@@ -1,5 +1,5 @@
 "use client";
-
+import { createPaciente } from "@/services/pacientes";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -19,7 +19,7 @@ import {
 export function PacienteForm() {
   const router = useRouter();
   const [categoriaEditadaManual, setCategoriaEditadaManual] = useState(false);
-
+  const [saveError, setSaveError] = useState("");
   const {
     register,
     handleSubmit,
@@ -56,20 +56,45 @@ export function PacienteForm() {
     }
   }, [edad, categoriaEditadaManual, setValue]);
 
-  function onSubmit(values: PacienteFormValues) {
-    const payload = {
-      ...values,
-      necesidades: values.necesidades?.trim() || undefined,
-    };
+  async function onSubmit(values: PacienteFormValues) {
+    setSaveError("");
 
-    console.log("Payload listo para POST /pacientes:", payload);
+    try {
+      const paciente = await createPaciente({
+        nombre: values.nombre.trim(),
+        edad: Number(values.edad),
+        sexo: values.sexo,
+        sectorVivienda: values.sectorVivienda.trim(),
+        categoria: values.categoria,
+        motivoConsulta: values.motivoConsulta.trim(),
+        status: values.status,
+        necesidades: values.necesidades?.trim() || undefined,
+        sintomas: values.sintomas ?? [],
+        riesgoSuicida: Boolean(values.riesgoSuicida),
+      });
 
-    alert("Paciente validado. Payload listo para enviar al backend.");
-    router.push("/pacientes");
+      router.push(`/pacientes/${paciente.id ?? ""}` || "/pacientes");
+      router.refresh();
+    } catch (error) {
+      console.error("Error creando paciente:", error);
+
+      const message =
+        error instanceof Error
+          ? error.message
+          : "No se pudo crear el paciente.";
+
+      setSaveError(message);
+    }
   }
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-8">
+      {saveError ? (
+        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+          {saveError}
+        </div>
+      ) : null}
+
       <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
         <div className="border-b border-gray-100 pb-4">
           <h2 className="text-xl font-bold text-gray-900">

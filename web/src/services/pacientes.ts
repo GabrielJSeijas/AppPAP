@@ -80,3 +80,40 @@ export async function getPacienteById(
 
   return response as PacienteApi;
 }
+
+export type CreatePacienteRequest = {
+  nombre: string;
+  edad: number;
+  sexo: string;
+  sectorVivienda: string;
+  categoria: string;
+  motivoConsulta: string;
+  status: string;
+  necesidades?: string;
+  sintomas: string[];
+  riesgoSuicida: boolean;
+};
+
+export async function createPaciente(
+  payload: CreatePacienteRequest
+): Promise<PacienteApi> {
+  const response = await apiFetch<PacienteEnvelope>("/pacientes", {
+    method: "POST",
+    auth: true,
+    body: JSON.stringify(payload),
+  });
+
+  if ("data" in response && response.data) {
+    return response.data;
+  }
+
+  if ("paciente" in response && response.paciente) {
+    return response.paciente;
+  }
+
+  if ("item" in response && response.item) {
+    return response.item;
+  }
+
+  return response as PacienteApi;
+}
