@@ -56,16 +56,28 @@ export function isPsychologist(role: UserRole) {
   return role === "PSICOLOGO";
 }
 
-export function canViewDashboard(role: UserRole) {
+export function isClinicalUser(role: UserRole) {
   return isAdmin(role) || isCoordinator(role) || isPsychologist(role);
+}
+
+export function canViewDashboard(role: UserRole) {
+  return isClinicalUser(role);
 }
 
 export function canViewPacientes(role: UserRole) {
-  return isAdmin(role) || isCoordinator(role) || isPsychologist(role);
+  return isClinicalUser(role);
 }
 
 export function canViewAlertas(role: UserRole) {
-  return isAdmin(role) || isCoordinator(role);
+  return isClinicalUser(role);
+}
+
+export function canViewTriajes(role: UserRole) {
+  return isClinicalUser(role);
+}
+
+export function canAttendAlertas(role: UserRole) {
+  return isClinicalUser(role);
 }
 
 export function canViewPsicologos(role: UserRole) {
@@ -73,27 +85,23 @@ export function canViewPsicologos(role: UserRole) {
 }
 
 export function canManagePsicologos(role: UserRole) {
-  return isAdmin(role);
+  return isAdmin(role) || isCoordinator(role);
 }
 
 export function canCreatePaciente(role: UserRole) {
-  return isAdmin(role) || isPsychologist(role);
+  return isClinicalUser(role);
 }
 
 export function canApplyTriaje(role: UserRole) {
-  return isAdmin(role) || isPsychologist(role);
+  return isClinicalUser(role);
 }
 
 export function canViewPacienteActions(role: UserRole) {
-  return isAdmin(role) || isPsychologist(role);
+  return isClinicalUser(role);
 }
 
 export function canEditPaciente(role: UserRole) {
-  return isAdmin(role) || isPsychologist(role);
-}
-
-export function canAttendAlertas(role: UserRole) {
-  return isAdmin(role) || isCoordinator(role);
+  return isClinicalUser(role);
 }
 
 export function canOverrideTriaje(role: UserRole) {

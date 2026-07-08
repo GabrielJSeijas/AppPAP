@@ -8,6 +8,7 @@ import {
   canViewPacientes,
   canViewPsicologos,
   getCurrentUserRole,
+  canViewTriajes,
   type UserRole,
 } from "@/services/permissions";
 import Link from "next/link";
@@ -17,6 +18,7 @@ import {
   AlertTriangle,
   BarChart3,
   HeartPulse,
+  FileText,
   LogOut,
   User,
   Users,
@@ -40,6 +42,12 @@ const navigation = [
     href: "/alertas",
     icon: AlertTriangle,
     canView: canViewAlertas,
+  },
+    {
+    name: "Triajes",
+    href: "/triajes",
+    icon: FileText,
+    canView: canViewTriajes,
   },
   {
     name: "Psicólogos",
