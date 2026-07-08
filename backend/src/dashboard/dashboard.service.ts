@@ -1,12 +1,14 @@
-import { Injectable } from '@nestjs/common';
+import { ForbiddenException, Injectable } from '@nestjs/common';
 import {
   Categoria,
   Prisma,
   ResultadoTriaje,
+  Role,
   Sexo,
   Sintoma,
 } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import type { AuthenticatedUser } from '../auth/types/authenticated-user.type';
 import { QueryDashboardDto } from './dto/query-dashboard.dto';
 
 const pacienteStatsSelect = {
@@ -54,16 +56,23 @@ const TOP_MOTIVOS = 10;
 export class DashboardService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async getDashboard(query: QueryDashboardDto) {
+  async getDashboard(query: QueryDashboardDto, currentUser: AuthenticatedUser) {
     const { desde, hasta } = this.resolveRango(query);
+    const psicologoId = this.resolvePsicologoId(currentUser);
 
     const [campamento, psicologosActivos, pacientes, triajesEnRango] =
       await Promise.all([
         this.prisma.campamento.findFirst(),
         this.prisma.psicologo.count({ where: { user: { isActive: true } } }),
-        this.prisma.paciente.findMany({ select: pacienteStatsSelect }),
+        this.prisma.paciente.findMany({
+          where: psicologoId ? { psicologoId } : undefined,
+          select: pacienteStatsSelect,
+        }),
         this.prisma.triaje.findMany({
-          where: { fecha: { gte: desde, lte: hasta } },
+          where: {
+            fecha: { gte: desde, lte: hasta },
+            ...(psicologoId ? { paciente: { psicologoId } } : {}),
+          },
           select: triajeRangoSelect,
         }),
       ]);
@@ -80,6 +89,16 @@ export class DashboardService {
       riesgoSuicida: this.contarRiesgoSuicida(pacientes),
       semaforo: this.contarSemaforo(pacientes),
     };
+  }
+
+  private resolvePsicologoId(currentUser: AuthenticatedUser) {
+    if (currentUser.role !== Role.PSICOLOGO) return null;
+
+    if (!currentUser.psicologo) {
+      throw new ForbiddenException('Tu usuario no tiene un perfil de psicólogo asociado');
+    }
+
+    return currentUser.psicologo.id;
   }
 
   private resolveRango(query: QueryDashboardDto) {

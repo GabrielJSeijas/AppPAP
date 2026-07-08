@@ -36,11 +36,17 @@ export class TriajesService {
     }
 
     const psicologo = currentUser.psicologo;
-    if (!psicologo || psicologo.id !== paciente.psicologoId) {
+    const isOwnPaciente = psicologo?.id === paciente.psicologoId;
+    const isAdmin = currentUser.role === Role.ADMIN;
+    if (!isOwnPaciente && !isAdmin) {
       throw new ForbiddenException(
         'Solo el psicólogo a cargo puede aplicar un triaje a este paciente',
       );
     }
+    // ADMIN puede aplicar el triaje a cualquier paciente; si no tiene perfil
+    // de psicólogo propio, el triaje queda registrado a nombre del psicólogo
+    // asignado al paciente.
+    const psicologoIdTriaje = psicologo?.id ?? paciente.psicologoId;
 
     const resultado = this.calcularResultado(dto);
 
@@ -62,7 +68,7 @@ export class TriajesService {
         resultadoFinal: resultado.resultado,
         derivadoA,
         paciente: { connect: { id: pacienteId } },
-        psicologo: { connect: { id: psicologo.id } },
+        psicologo: { connect: { id: psicologoIdTriaje } },
       },
     });
 
