@@ -1,6 +1,8 @@
 name: CI Pipeline - AppPAP
 
 on:
+  push:
+    branches: [ "main", "develop" ]
   pull_request:
     branches: [ "main", "develop" ]
 
