@@ -1,3 +1,4 @@
+import Link from "next/link";
 import {
   Activity,
   BadgeCheck,
@@ -98,12 +99,13 @@ export default function PerfilPage() {
               </div>
             </div>
 
-            <button
-              type="button"
+            {/* BOTÓN EDITAR PERFIL (convertido a Link) */}
+            <Link
+              href="/perfil/editar"
               className="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
             >
               Editar perfil
-            </button>
+            </Link>
           </div>
         </div>
 

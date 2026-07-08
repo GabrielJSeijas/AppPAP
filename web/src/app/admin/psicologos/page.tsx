@@ -112,12 +112,13 @@ export default async function PsicologosPage({
             </div>
           </div>
 
-          <button
-            type="button"
+          {/* BOTÓN NUEVO PSICÓLOGO (convertido a Link) */}
+          <Link
+            href="/admin/psicologos/nuevo"
             className="inline-flex items-center justify-center rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
           >
             Nuevo psicólogo
-          </button>
+          </Link>
         </div>
 
         <section className="grid gap-4 sm:grid-cols-3">
@@ -329,13 +330,14 @@ export default async function PsicologosPage({
                       {formatDate(psicologo.ultimoAcceso)}
                     </td>
 
+                    {/* BOTÓN EDITAR (convertido a Link) */}
                     <td className="px-6 py-4 text-right">
-                      <button
-                        type="button"
+                      <Link
+                        href={`/admin/psicologos/${psicologo.id}/editar`}
                         className="font-semibold text-blue-600 hover:text-blue-700"
                       >
                         Editar
-                      </button>
+                      </Link>
                     </td>
                   </tr>
                 ))}

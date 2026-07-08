@@ -108,7 +108,7 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        {/* 4. Tabla de Alertas (Casos ROJOS) */}
+        {/* 4. Tabla de Alertas (Casos ROJOS) - SIN columna de Acción */}
         <div className="bg-white p-6 rounded-xl shadow-sm border border-red-100">
           <div className="flex items-center gap-3 mb-6">
             <div className="p-2 bg-red-100 rounded-lg">
@@ -130,7 +130,6 @@ export default function DashboardPage() {
                   <th className="py-3 px-4 font-medium">Riesgo Detectado</th>
                   <th className="py-3 px-4 font-medium">Psicólogo</th>
                   <th className="py-3 px-4 font-medium">Fecha</th>
-                  <th className="py-3 px-4 font-medium text-center">Acción</th>
                 </tr>
               </thead>
               <tbody>
@@ -146,11 +145,6 @@ export default function DashboardPage() {
                     <td className="py-4 px-4 text-red-600 font-medium text-sm">{alerta.riesgo}</td>
                     <td className="py-4 px-4 text-gray-600 text-sm">{alerta.psicologo}</td>
                     <td className="py-4 px-4 text-gray-500 text-sm">{alerta.fecha}</td>
-                    <td className="py-4 px-4 text-center">
-                      <button className="px-3 py-1 text-xs font-semibold text-white bg-red-600 rounded hover:bg-red-700 transition-colors">
-                        Atender
-                      </button>
-                    </td>
                   </tr>
                 ))}
               </tbody>
