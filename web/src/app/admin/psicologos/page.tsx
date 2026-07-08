@@ -5,12 +5,7 @@ import { ShieldAlert, UserCheck, UserX, UsersRound } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { getPsicologos, type PsicologoApi } from "@/services/psicologos";
 
-type RolFiltro =
-  | "TODOS"
-  | "PSICOLOGO"
-  | "COORDINADOR"
-  | "SUPERVISOR"
-  | "ADMIN";
+type RolFiltro = "TODOS" | "PSICOLOGO" | "SUPERVISOR" | "ADMIN";
 
 type EstadoFiltro = "TODOS" | "ACTIVO" | "INACTIVO";
 
@@ -18,7 +13,7 @@ type PsicologoView = {
   id: string;
   nombre: string;
   email: string;
-  rol: "ADMIN" | "COORDINADOR" | "SUPERVISOR" | "PSICOLOGO";
+  rol: "ADMIN" | "SUPERVISOR" | "PSICOLOGO";
   estado: "ACTIVO" | "INACTIVO";
   titulo: string;
   numeroPsicologo: string;
@@ -73,7 +68,6 @@ function normalizeRolValue(value: unknown, fallback: PsicologoView["rol"]) {
 
   if (
     normalized === "ADMIN" ||
-    normalized === "COORDINADOR" ||
     normalized === "SUPERVISOR" ||
     normalized === "PSICOLOGO"
   ) {
@@ -121,7 +115,7 @@ function getRolClass(rol: string) {
     return "bg-purple-100 text-purple-700";
   }
 
-  if (rol === "COORDINADOR" || rol === "SUPERVISOR") {
+  if (rol === "SUPERVISOR") {
     return "bg-blue-100 text-blue-700";
   }
 
@@ -376,7 +370,6 @@ export default function PsicologosPage() {
               >
                 <option value="TODOS">Todos</option>
                 <option value="PSICOLOGO">Psicólogo</option>
-                <option value="COORDINADOR">Coordinador</option>
                 <option value="SUPERVISOR">Supervisor</option>
                 <option value="ADMIN">Admin</option>
               </select>

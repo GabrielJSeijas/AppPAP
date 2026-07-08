@@ -7,9 +7,17 @@ import Link from "next/link";
 import {
   createPsicologo,
   updatePsicologo,
+  changePsicologoRole,
   type CreatePsicologoRequest,
   type UpdatePsicologoRequest,
+  type RolUsuario,
 } from "@/services/psicologos";
+
+const ROLES: Array<{ value: RolUsuario; label: string }> = [
+  { value: "PSICOLOGO", label: "Psicólogo" },
+  { value: "SUPERVISOR", label: "Supervisor" },
+  { value: "ADMIN", label: "Administrador" },
+];
 
 type PsicologoFormValues = {
   nombre: string;
@@ -20,6 +28,7 @@ type PsicologoFormValues = {
   cedula: string;
   especializacion: string;
   comision: string;
+  role: RolUsuario;
 };
 
 type PsicologoFormProps = {
@@ -37,6 +46,7 @@ const emptyForm: PsicologoFormValues = {
   cedula: "",
   especializacion: "",
   comision: "",
+  role: "PSICOLOGO",
 };
 
 function normalizeInitialValues(
@@ -76,10 +86,20 @@ export function PsicologoForm({
     setBaseline(normalized);
   }, [initialValues]);
 
-  function updateField(field: keyof PsicologoFormValues, value: string) {
+  function updateField(
+    field: keyof Omit<PsicologoFormValues, "role">,
+    value: string
+  ) {
     setForm((current) => ({
       ...current,
       [field]: value,
+    }));
+  }
+
+  function updateRole(value: RolUsuario) {
+    setForm((current) => ({
+      ...current,
+      role: value,
     }));
   }
 
@@ -93,13 +113,14 @@ export function PsicologoForm({
       cedula: form.cedula.trim(),
       especializacion: form.especializacion.trim(),
       comision: form.comision.trim(),
+      role: form.role,
     };
   }
 
   function buildUpdatePayload(): UpdatePsicologoRequest {
     const payload: UpdatePsicologoRequest = {};
 
-    const fields: Array<keyof Omit<PsicologoFormValues, "password">> = [
+    const fields: Array<keyof Omit<PsicologoFormValues, "password" | "role">> = [
       "nombre",
       "email",
       "titulo",
@@ -139,12 +160,13 @@ export function PsicologoForm({
 
         const payload = buildUpdatePayload();
 
-        if (Object.keys(payload).length === 0) {
-          router.push("/admin/psicologos");
-          return;
+        if (Object.keys(payload).length > 0) {
+          await updatePsicologo(psicologoId, payload);
         }
 
-        await updatePsicologo(psicologoId, payload);
+        if (form.role !== baseline.role) {
+          await changePsicologoRole(psicologoId, form.role);
+        }
       } else {
         await createPsicologo(buildCreatePayload());
       }
@@ -237,6 +259,22 @@ export function PsicologoForm({
               }
               required={!isEditMode}
             />
+          </FormField>
+
+          <FormField label="Rol" required>
+            <select
+              value={form.role}
+              onChange={(event) =>
+                updateRole(event.target.value as RolUsuario)
+              }
+              className="form-input"
+            >
+              {ROLES.map((rol) => (
+                <option key={rol.value} value={rol.value}>
+                  {rol.label}
+                </option>
+              ))}
+            </select>
           </FormField>
 
           <FormField label="Título profesional" required>

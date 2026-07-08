@@ -1,4 +1,4 @@
-export type RolPsicologo = "PSICOLOGO" | "COORDINADOR" | "ADMIN";
+export type RolPsicologo = "PSICOLOGO" | "SUPERVISOR" | "ADMIN";
 
 export type EstadoPsicologo = "ACTIVO" | "INACTIVO";
 

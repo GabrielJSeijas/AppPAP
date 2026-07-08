@@ -5,6 +5,7 @@ import { PsicologoForm } from "./PsicologoForm";
 import {
   getPsicologoById,
   type PsicologoApi,
+  type RolUsuario,
 } from "@/services/psicologos";
 
 type EditarPsicologoClientProps = {
@@ -19,6 +20,7 @@ type FormInitialValues = {
   cedula: string;
   especializacion: string;
   comision: string;
+  role: RolUsuario;
 };
 
 function getNombre(raw: PsicologoApi) {
@@ -46,6 +48,26 @@ function getEmail(raw: PsicologoApi) {
   );
 }
 
+function getRole(raw: PsicologoApi): RolUsuario {
+  const rol =
+    raw.rol ??
+    raw.role ??
+    raw.usuario?.rol ??
+    raw.usuario?.role ??
+    raw.user?.rol ??
+    raw.user?.role ??
+    raw.cuenta?.rol ??
+    raw.cuenta?.role;
+
+  const normalized = rol?.toUpperCase();
+
+  if (normalized === "SUPERVISOR" || normalized === "ADMIN") {
+    return normalized;
+  }
+
+  return "PSICOLOGO";
+}
+
 function toFormInitialValues(raw: PsicologoApi): FormInitialValues {
   return {
     nombre: getNombre(raw),
@@ -55,6 +77,7 @@ function toFormInitialValues(raw: PsicologoApi): FormInitialValues {
     cedula: raw.cedula ?? "",
     especializacion: raw.especializacion ?? "",
     comision: raw.comision ?? "",
+    role: getRole(raw),
   };
 }
 

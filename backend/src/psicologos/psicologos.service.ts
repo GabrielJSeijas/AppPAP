@@ -11,6 +11,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.type';
 import { CreatePsicologoDto } from './dto/create-psicologo.dto';
 import { UpdatePsicologoDto } from './dto/update-psicologo.dto';
+import { UpdateRolePsicologoDto } from './dto/update-role-psicologo.dto';
 
 const SALT_ROUNDS = 10;
 
@@ -64,7 +65,7 @@ export class PsicologosService {
             create: {
               email: dto.email,
               passwordHash,
-              role: Role.PSICOLOGO,
+              role: dto.role ?? Role.PSICOLOGO,
             },
           },
         },
@@ -125,6 +126,33 @@ export class PsicologosService {
     } catch (error) {
       throw this.mapUniqueConstraintError(error);
     }
+  }
+
+  async changeRole(
+    id: string,
+    dto: UpdateRolePsicologoDto,
+    currentUser: AuthenticatedUser,
+  ) {
+    const psicologo = await this.prisma.psicologo.findUnique({
+      where: { id },
+    });
+    if (!psicologo) {
+      throw new NotFoundException('Psicólogo no encontrado');
+    }
+
+    if (psicologo.userId === currentUser.id) {
+      throw new ForbiddenException('No podés cambiar tu propio rol');
+    }
+
+    await this.prisma.user.update({
+      where: { id: psicologo.userId },
+      data: { role: dto.role },
+    });
+
+    return this.prisma.psicologo.findUniqueOrThrow({
+      where: { id },
+      select: psicologoSelect,
+    });
   }
 
   private async ensureSupervisorExists(supervisorId: string) {

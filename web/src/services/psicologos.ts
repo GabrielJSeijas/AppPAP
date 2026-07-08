@@ -56,6 +56,8 @@ export type PsicologoApi = {
   usuarioEmail?: string;
 };
 
+export type RolUsuario = "PSICOLOGO" | "SUPERVISOR" | "ADMIN";
+
 export type CreatePsicologoRequest = {
   nombre: string;
   email: string;
@@ -65,6 +67,7 @@ export type CreatePsicologoRequest = {
   cedula: string;
   especializacion: string;
   comision: string;
+  role?: RolUsuario;
 };
 
 export type UpdatePsicologoRequest = Partial<CreatePsicologoRequest> & {
@@ -140,5 +143,16 @@ export async function updatePsicologo(
     method: "PATCH",
     auth: true,
     body: JSON.stringify(payload),
+  });
+}
+
+export async function changePsicologoRole(
+  id: string | number,
+  role: RolUsuario
+) {
+  return apiFetch<PsicologoApi>(`/psicologos/${id}/role`, {
+    method: "PATCH",
+    auth: true,
+    body: JSON.stringify({ role }),
   });
 }

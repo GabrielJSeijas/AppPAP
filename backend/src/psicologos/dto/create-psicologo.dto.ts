@@ -1,6 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Role } from '@prisma/client';
 import {
   IsEmail,
+  IsEnum,
   IsOptional,
   IsString,
   IsUUID,
@@ -45,4 +47,13 @@ export class CreatePsicologoDto {
   @IsOptional()
   @IsUUID()
   supervisorId?: string;
+
+  @ApiPropertyOptional({
+    enum: Role,
+    default: Role.PSICOLOGO,
+    description: 'Rol del usuario a crear (PSICOLOGO, SUPERVISOR o ADMIN)',
+  })
+  @IsOptional()
+  @IsEnum(Role)
+  role?: Role;
 }
