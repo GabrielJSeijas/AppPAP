@@ -1,8 +1,9 @@
 "use client";
-
+import { saveSession } from "@/services/session";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Lock, Mail, ShieldCheck } from "lucide-react";
+import { login } from "@/services/auth";
 
 // Mock de usuarios según rol
 const mockUsers = [
@@ -13,48 +14,51 @@ const mockUsers = [
 
 export default function LoginPage() {
   const router = useRouter();
+
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+
   const [isLoading, setIsLoading] = useState(false);
-  const [email, setEmail] = useState("admin@app-pap.org");
-  const [password, setPassword] = useState("demo1234");
   const [error, setError] = useState("");
 
   useEffect(() => {
     const hasSession = document.cookie
       .split("; ")
-      .some((cookie) => cookie.startsWith("app_pap_mock_session="));
+      .some((cookie) => cookie.startsWith("app_pap_session="));
 
     if (hasSession) {
       router.replace("/dashboard");
     }
   }, [router]);
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
     setIsLoading(true);
+    setError("");
 
-    // Mock temporal hasta conectar POST /auth/login
-    setTimeout(() => {
-      const user = mockUsers.find(u => u.email === email && u.password === password);
+    try {
+      const data = await login({
+        email,
+        password,
+      });
 
-      if (user) {
-        // Guardar sesión mock con rol
-        document.cookie = `app_pap_mock_session=true; path=/; max-age=86400; SameSite=Lax`;
-        document.cookie = `app_pap_mock_role=${user.role}; path=/; max-age=86400; SameSite=Lax`;
-        document.cookie = `app_pap_mock_user=${encodeURIComponent(user.nombre)}; path=/; max-age=86400; SameSite=Lax`;
+      saveSession({
+        accessToken: data.accessToken,
+        user: data.user,
+      });
 
-        // Redirigir según rol
-        if (user.role === "PSICOLOGO") {
-          router.replace("/pacientes");
-        } else {
-          router.replace("/dashboard");
-        }
-      } else {
-        setError("Credenciales incorrectas");
-      }
+      router.replace("/dashboard");
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : "No se pudo iniciar sesión";
 
+      setError(message);
+    } finally {
       setIsLoading(false);
-    }, 700);
+    }
   }
 
   return (
@@ -90,9 +94,11 @@ export default function LoginPage() {
                 <input
                   type="email"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(event) => setEmail(event.target.value)}
                   className="w-full border-0 bg-transparent text-sm text-gray-900 outline-none placeholder:text-gray-400"
-                  placeholder="correo@app-pap.org"
+                  placeholder="correo@appap.org"
+                  autoComplete="email"
+                  required
                 />
               </div>
             </div>
@@ -106,18 +112,20 @@ export default function LoginPage() {
                 <input
                   type="password"
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={(event) => setPassword(event.target.value)}
                   className="w-full border-0 bg-transparent text-sm text-gray-900 outline-none placeholder:text-gray-400"
                   placeholder="••••••••"
+                  autoComplete="current-password"
+                  required
                 />
               </div>
             </div>
 
-            {error && (
-              <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+            {error ? (
+              <div className="rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700">
                 {error}
               </div>
-            )}
+            ) : null}
 
             <button
               type="submit"
@@ -129,12 +137,14 @@ export default function LoginPage() {
           </form>
 
           <div className="mt-6 rounded-2xl border border-blue-100 bg-blue-50 p-4">
-            <p className="text-sm font-semibold text-blue-900">Credenciales de prueba:</p>
-            <div className="mt-2 space-y-1 text-xs text-blue-800">
-              <p><strong>Psicólogo:</strong> psicologo@app-pap.org / demo1234</p>
-              <p><strong>Supervisor:</strong> supervisor@app-pap.org / demo1234</p>
-              <p><strong>Admin:</strong> admin@app-pap.org / demo1234</p>
-            </div>
+            <p className="text-sm font-semibold text-blue-900">
+              Backend de prueba conectado
+            </p>
+
+            <p className="mt-1 text-sm leading-6 text-blue-800">
+              Este login usa el backend temporal de pruebas. 
+              La sesión se conserva para no romper las rutas internas.
+            </p>
           </div>
         </section>
       </div>

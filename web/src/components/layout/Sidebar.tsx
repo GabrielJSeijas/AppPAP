@@ -1,13 +1,24 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import { clearSession } from "@/services/session";
+import {
+  canViewAlertas,
+  canViewDashboard,
+  canViewPacientes,
+  canViewPsicologos,
+  getCurrentUserRole,
+  canViewTriajes,
+  type UserRole,
+} from "@/services/permissions";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Activity,
   AlertTriangle,
   BarChart3,
-  FileText,
   HeartPulse,
+  FileText,
   LogOut,
   User,
   Users,
@@ -20,55 +31,66 @@ const navigation = [
     name: "Dashboard",
     href: "/dashboard",
     icon: BarChart3,
+    canView: canViewDashboard,
   },
   {
     name: "Pacientes",
     href: "/pacientes",
     icon: Users,
+    canView: canViewPacientes,
   },
   {
     name: "Alertas",
     href: "/alertas",
     icon: AlertTriangle,
+    canView: canViewAlertas,
+  },
+    {
+    name: "Triajes",
+    href: "/triajes",
+    icon: FileText,
+    canView: canViewTriajes,
   },
   {
     name: "Psicólogos",
     href: "/admin/psicologos",
     icon: HeartPulse,
-  },
-  {
-    name: "Triajes",
-    href: "/triajes",
-    icon: FileText,
+    canView: canViewPsicologos,
   },
   {
     name: "Perfil",
     href: "/perfil",
     icon: User,
+    canView: () => true,
   },
 ];
+
+function getRoleLabel(role: UserRole) {
+  if (role === "ADMIN") return "Administrador";
+  if (role === "COORDINADOR") return "Coordinador";
+  if (role === "SUPERVISOR") return "Supervisor";
+  if (role === "PSICOLOGO") return "Psicólogo";
+
+  return "Usuario";
+}
 
 export function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const { campamentoActual, setCampamentoActual } = useCampamento();
 
+  const [role, setRole] = useState<UserRole>("UNKNOWN");
+
+  useEffect(() => {
+    setRole(getCurrentUserRole());
+  }, []);
+
   function handleLogout() {
-    document.cookie = "app_pap_mock_session=; path=/; max-age=0; SameSite=Lax";
-    document.cookie = "app_pap_mock_role=; path=/; max-age=0; SameSite=Lax";
-    document.cookie = "app_pap_mock_user=; path=/; max-age=0; SameSite=Lax";
-
+    clearSession();
     router.replace("/login");
-    router.refresh();
   }
 
-  function handleCampamentoChange(e: React.ChangeEvent<HTMLSelectElement>) {
-    const selectedId = e.target.value;
-    const selectedCamp = campamentos.find(c => c.id === selectedId);
-    if (selectedCamp) {
-      setCampamentoActual(selectedCamp);
-    }
-  }
+  const visibleNavigation = navigation.filter((item) => item.canView(role));
 
   return (
     <aside className="fixed inset-y-0 left-0 z-40 hidden w-72 border-r border-gray-200 bg-white lg:block">
@@ -87,7 +109,7 @@ export function Sidebar() {
 
         {/* Navegación */}
         <nav className="flex-1 space-y-1 px-4 py-6">
-          {navigation.map((item) => {
+          {visibleNavigation.map((item) => {
             const isActive =
               pathname === item.href || pathname.startsWith(`${item.href}/`);
 
@@ -115,21 +137,12 @@ export function Sidebar() {
         <div className="space-y-3 border-t border-gray-100 p-4">
           {/* Selector de Campamento */}
           <div className="rounded-xl bg-gray-50 p-4">
-            <label className="flex items-center gap-2 text-xs font-semibold text-gray-700 mb-2">
-              <MapPin className="h-4 w-4" />
-              Campamento / Refugio
-            </label>
-            <select
-              value={campamentoActual.id}
-              onChange={handleCampamentoChange}
-              className="w-full px-3 py-2 border border-gray-200 rounded-lg bg-white text-sm text-gray-800 focus:ring-2 focus:ring-blue-500 focus:border-transparent cursor-pointer"
-            >
-              {campamentos.map((camp) => (
-                <option key={camp.id} value={camp.id}>
-                  {camp.nombre}
-                </option>
-              ))}
-            </select>
+            <p className="text-sm font-semibold text-gray-900">
+              Refugio San José
+            </p>
+            <p className="mt-1 text-xs text-gray-500">
+              {getRoleLabel(role)}
+            </p>
           </div>
 
           {/* Botón de Logout */}

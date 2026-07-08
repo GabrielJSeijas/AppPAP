@@ -1,7 +1,5 @@
-import { notFound } from "next/navigation";
 import { AppShell } from "@/components/layout/AppShell";
-import { AdultosForm } from "@/components/triaje/AdultosForm";
-import { mockPacientes } from "@/lib/mockData";
+import { TriajePacienteLoader } from "@/components/triaje/TriajePacienteLoader";
 
 type TriajeAdultosPageProps = {
   params: Promise<{
@@ -14,16 +12,10 @@ export default async function TriajeAdultosPage({
 }: TriajeAdultosPageProps) {
   const { id } = await params;
 
-  const paciente = mockPacientes.find((item) => item.id === id);
-
-  if (!paciente) {
-    notFound();
-  }
-
   return (
     <AppShell>
       <div className="mx-auto max-w-6xl">
-        <AdultosForm paciente={paciente} />
+        <TriajePacienteLoader pacienteId={id} tipo="ADULTOS" />
       </div>
     </AppShell>
   );

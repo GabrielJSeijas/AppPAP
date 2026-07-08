@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-const SESSION_COOKIE = "app_pap_mock_session";
+const SESSION_COOKIE = "app_pap_session";
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;

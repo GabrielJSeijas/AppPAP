@@ -1,19 +1,49 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   Activity,
   BadgeCheck,
   BriefcaseBusiness,
   Mail,
+  LogOut,
   Shield,
   UserRound,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
-import { mockPsicologos } from "@/lib/mockData";
+import { getStoredUser, clearSession } from "@/services/session";
+import { getCurrentUser } from "@/services/auth";
+
+type StoredUser = {
+  id?: string;
+  nombre?: string;
+  name?: string;
+  email?: string;
+  rol?: string;
+  role?: string;
+  estado?: string;
+  titulo?: string;
+  numeroPsicologo?: string;
+  cedula?: string;
+  especializacion?: string;
+  comision?: string;
+  casosAsignados?: number;
+  casosRojos?: number;
+  ultimoAcceso?: string;
+};
 
 function formatDate(value: string) {
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return "No disponible";
+  }
+
   return new Intl.DateTimeFormat("es-VE", {
     dateStyle: "medium",
     timeStyle: "short",
-  }).format(new Date(value));
+  }).format(date);
 }
 
 function getRolClass(rol: string) {
@@ -21,8 +51,12 @@ function getRolClass(rol: string) {
     return "bg-purple-100 text-purple-700";
   }
 
-  if (rol === "COORDINADOR") {
+  if (rol === "SUPERVISOR" || rol === "COORDINADOR") {
     return "bg-blue-100 text-blue-700";
+  }
+
+  if (rol === "PSICOLOGO") {
+    return "bg-teal-100 text-teal-700";
   }
 
   return "bg-gray-100 text-gray-700";
@@ -36,10 +70,135 @@ function getEstadoClass(estado: string) {
   return "bg-gray-100 text-gray-600";
 }
 
+function asNumber(value: unknown, fallback: number) {
+  const parsed = Number(value);
+
+  if (Number.isFinite(parsed)) {
+    return parsed;
+  }
+
+  return fallback;
+}
+
+function normalizeRol(value: unknown) {
+  if (typeof value !== "string") {
+    return "PSICOLOGO";
+  }
+
+  const normalized = value.toUpperCase();
+
+  if (
+    normalized === "ADMIN" ||
+    normalized === "COORDINADOR" ||
+    normalized === "SUPERVISOR" ||
+    normalized === "PSICOLOGO"
+  ) {
+    return normalized;
+  }
+
+  return "PSICOLOGO";
+}
+
+function normalizeEstado(value: unknown) {
+  if (typeof value !== "string") {
+    return "ACTIVO";
+  }
+
+  const normalized = value.toUpperCase();
+
+  if (normalized === "ACTIVE") {
+    return "ACTIVO";
+  }
+
+  if (normalized === "INACTIVE") {
+    return "INACTIVO";
+  }
+
+  if (normalized === "ACTIVO" || normalized === "INACTIVO") {
+    return normalized;
+  }
+
+  return "ACTIVO";
+}
+
 export default function PerfilPage() {
-  const psicologo =
-    mockPsicologos.find((item) => item.estado === "ACTIVO") ??
-    mockPsicologos[0];
+  const router = useRouter();
+  const [storedUser, setStoredUser] = useState<StoredUser | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  function handleLogout() {
+    clearSession();
+    router.replace("/login");
+  }
+
+  useEffect(() => {
+    async function loadProfile() {
+      try {
+        const user = await getCurrentUser();
+
+        setStoredUser(user);
+      } catch {
+        const fallbackUser = getStoredUser() as StoredUser | null;
+
+        if (!fallbackUser) {
+          clearSession();
+          router.replace("/login");
+          return;
+        }
+
+        setStoredUser(fallbackUser);
+      } finally {
+        setIsLoading(false);
+      }
+    }
+
+    loadProfile();
+  }, [router]);
+
+  const psicologo = useMemo(() => {
+    if (!storedUser) return null;
+
+    const rol = normalizeRol(storedUser.rol ?? storedUser.role);
+
+    const nombre =
+      storedUser.nombre ??
+      storedUser.name ??
+      (rol === "ADMIN" ? "Administrador App PAP" : "Usuario App PAP");
+
+    return {
+      id: storedUser.id ?? "usuario-actual",
+      nombre,
+      titulo:
+        storedUser.titulo ??
+        (rol === "ADMIN"
+          ? "Administrador de plataforma"
+          : rol === "COORDINADOR" || rol === "SUPERVISOR"
+            ? "Coordinador clínico"
+            : "Psicólogo registrado"),
+      email: storedUser.email ?? "No disponible",
+      rol,
+      estado: normalizeEstado(storedUser.estado),
+      casosAsignados: asNumber(storedUser.casosAsignados, 0),
+      casosRojos: asNumber(storedUser.casosRojos, 0),
+      numeroPsicologo: storedUser.numeroPsicologo ?? "No disponible",
+      cedula: storedUser.cedula ?? "No disponible",
+      especializacion: storedUser.especializacion ?? "No disponible",
+      comision: storedUser.comision ?? "No disponible",
+      ultimoAcceso: storedUser.ultimoAcceso ?? new Date().toISOString(),
+    };
+  }, [storedUser]);
+
+  if (isLoading) {
+    return (
+      <AppShell>
+        <div className="rounded-2xl border border-gray-200 bg-white p-8 text-center shadow-sm">
+          <p className="text-sm text-gray-500">
+            Cargando información de perfil...
+          </p>
+        </div>
+      </AppShell>
+    );
+  }
 
   if (!psicologo) {
     return (
@@ -98,12 +257,24 @@ export default function PerfilPage() {
               </div>
             </div>
 
-            <button
-              type="button"
-              className="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
-            >
-              Editar perfil
-            </button>
+            <div className="flex flex-col gap-3 sm:flex-row lg:justify-end">
+              <button
+                type="button"
+                disabled
+                className="rounded-xl bg-gray-100 px-4 py-2.5 text-sm font-semibold text-gray-400"
+              >
+                Editar perfil
+              </button>
+
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-semibold text-red-700 transition hover:bg-red-100"
+              >
+                <LogOut className="h-4 w-4" />
+                Cerrar sesión
+              </button>
+            </div>
           </div>
         </div>
 
@@ -166,7 +337,7 @@ export default function PerfilPage() {
                   Datos profesionales
                 </h2>
                 <p className="text-sm text-gray-500">
-                  Información de registro del psicólogo.
+                  Información de registro del usuario.
                 </p>
               </div>
             </div>
@@ -234,7 +405,7 @@ export default function PerfilPage() {
 
 type InfoItemProps = {
   label: string;
-  value: string;
+  value: string | number;
 };
 
 function InfoItem({ label, value }: InfoItemProps) {

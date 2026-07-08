@@ -1,34 +1,422 @@
-import Link from "next/link";
-import { notFound } from "next/navigation";
-import { ArrowLeft, CalendarDays, UserRound } from "lucide-react";
-import { mockPacientes, mockTriajes } from "@/lib/mockData";
-import { SemaforoBadge } from "@/components/pacientes/SemaforoBadge";
+"use client";
 
-type TriajeDetailPageProps = {
-  params: Promise<{
-    id: string;
-  }>;
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { ArrowLeft, CalendarDays, UserRound } from "lucide-react";
+import { AppShell } from "@/components/layout/AppShell";
+import { SemaforoBadge } from "@/components/pacientes/SemaforoBadge";
+import { getPacienteById, type PacienteApi } from "@/services/pacientes";
+import { getTriajeById, type TriajeApi } from "@/services/triajes";
+
+type SemaforoView = "VERDE" | "AMARILLO" | "ROJO";
+
+type PacienteView = {
+  id: string;
+  nombre: string;
+  edad: number;
+  categoria: string;
+  sectorVivienda: string;
+  motivoConsulta: string;
+  status: string;
+};
+type RespuestaView = {
+  pregunta: string;
+  respuesta: string;
 };
 
-export default async function TriajeDetailPage({
-  params,
-}: TriajeDetailPageProps) {
-  const { id } = await params;
+type TriajeDetailView = {
+  id: string;
+  pacienteId: string | null;
+  fecha: string;
+  tipo: string;
+  resultadoCalculado: SemaforoView;
+  resultadoFinal: SemaforoView;
+  evaluador: string;
+  derivadoA: string | null;
+  respuestas: RespuestaView[];
+};
 
-  const triaje = mockTriajes.find((item) => item.id === id);
+function formatDate(value: string) {
+  const date = new Date(value);
 
-  if (!triaje) {
-    notFound();
+  if (Number.isNaN(date.getTime())) {
+    return "Fecha no disponible";
   }
 
-  const paciente = mockPacientes.find((item) => item.id === triaje.pacienteId);
+  return new Intl.DateTimeFormat("es-VE", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(date);
+}
+
+function asNumber(value: unknown, fallback: number) {
+  const parsed = Number(value);
+
+  if (Number.isFinite(parsed)) {
+    return parsed;
+  }
+
+  return fallback;
+}
+
+function asTypedString<T>(value: unknown, fallback: T) {
+  if (typeof value === "string" && value.trim().length > 0) {
+    return value as T;
+  }
+
+  return fallback;
+}
+
+function asSemaforo(value: unknown, fallback: SemaforoView): SemaforoView {
+  if (typeof value !== "string") {
+    return fallback;
+  }
+
+  const normalized = value.toUpperCase();
+
+  if (
+    normalized === "ROJO" ||
+    normalized === "AMARILLO" ||
+    normalized === "VERDE"
+  ) {
+    return normalized as SemaforoView;
+  }
+
+  return fallback;
+}
+
+function getEvaluadorName(value: unknown, fallback: string) {
+  if (typeof value === "string" && value.trim().length > 0) {
+    return value;
+  }
+
+  if (value && typeof value === "object") {
+    const maybeUser = value as {
+      nombre?: string;
+      name?: string;
+      email?: string;
+    };
+
+    return maybeUser.nombre ?? maybeUser.name ?? maybeUser.email ?? fallback;
+  }
+
+  return fallback;
+}
+
+function getPacienteId(raw: TriajeApi) {
+  if (raw.pacienteId) {
+    return String(raw.pacienteId);
+  }
+
+  if (raw.paciente?.id) {
+    return String(raw.paciente.id);
+  }
+
+  return null;
+}
+
+function formatPreguntaKey(key: string) {
+  const formatted = key
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .replace(/_/g, " ")
+    .trim();
+
+  return formatted.charAt(0).toUpperCase() + formatted.slice(1);
+}
+
+function formatRespuestaValue(value: unknown): string {
+  if (value === null || value === undefined || value === "") {
+    return "No registrado";
+  }
+
+  if (typeof value === "boolean") {
+    return value ? "Sí" : "No";
+  }
+
+  if (typeof value === "number") {
+    return String(value);
+  }
+
+  if (typeof value === "string") {
+    return value;
+  }
+
+  if (Array.isArray(value)) {
+    if (value.length === 0) {
+      return "Sin datos";
+    }
+
+    return value.map((item) => formatRespuestaValue(item)).join(", ");
+  }
+
+  if (typeof value === "object") {
+    const entries = Object.entries(value as Record<string, unknown>);
+
+    if (entries.length === 0) {
+      return "Sin datos";
+    }
+
+    return entries
+      .map(([key, item]) => `${formatPreguntaKey(key)}: ${formatRespuestaValue(item)}`)
+      .join("\n");
+  }
+
+  return String(value);
+}
+
+function normalizeRespuestas(value: unknown): RespuestaView[] {
+  if (!value) {
+    return [];
+  }
+
+  if (Array.isArray(value)) {
+    return value.map((item, index) => {
+      if (typeof item === "string") {
+        return {
+          pregunta: `Respuesta ${index + 1}`,
+          respuesta: item,
+        };
+      }
+
+      if (item && typeof item === "object") {
+        const objectItem = item as {
+          pregunta?: string;
+          question?: string;
+          label?: string;
+          respuesta?: unknown;
+          answer?: unknown;
+          value?: unknown;
+        };
+
+        return {
+          pregunta:
+            objectItem.pregunta ??
+            objectItem.question ??
+            objectItem.label ??
+            `Respuesta ${index + 1}`,
+          respuesta: formatRespuestaValue(
+            objectItem.respuesta ??
+              objectItem.answer ??
+              objectItem.value ??
+              item
+          ),
+        };
+      }
+
+      return {
+        pregunta: `Respuesta ${index + 1}`,
+        respuesta: formatRespuestaValue(item),
+      };
+    });
+  }
+
+  if (typeof value === "object") {
+    return Object.entries(value as Record<string, unknown>).map(
+      ([key, item]) => ({
+        pregunta: formatPreguntaKey(key),
+        respuesta: formatRespuestaValue(item),
+      })
+    );
+  }
+
+  return [];
+}
+
+function normalizePaciente(raw: PacienteApi): PacienteView {
+  return {
+    id: String(raw.id ?? ""),
+    nombre: raw.nombre ?? raw.name ?? "Paciente sin nombre",
+    edad: asNumber(raw.edad, 0),
+    categoria: asTypedString<string>(raw.categoria, "No registrada"),
+    sectorVivienda:
+      raw.sectorVivienda ??
+      raw.ubicacion ??
+      raw.campamento ??
+      "No registrado",
+    motivoConsulta:
+      raw.motivoConsulta ?? raw.motivo ?? "No registrado",
+    status: asTypedString<string>(
+      raw.status ?? raw.estado,
+      "No registrado"
+    ),
+  };
+}
+
+function normalizePacienteFromTriaje(raw: TriajeApi): PacienteView | null {
+  if (!raw.paciente) {
+    return null;
+  }
+
+  return {
+    id: String(raw.paciente.id ?? raw.pacienteId ?? ""),
+    nombre: raw.paciente.nombre ?? raw.paciente.name ?? "Paciente sin nombre",
+    edad: asNumber(raw.paciente.edad, 0),
+    categoria: asTypedString<string>(
+      raw.paciente.categoria,
+      "No registrada"
+    ),
+    sectorVivienda:
+      raw.paciente.sectorVivienda ?? "No registrado",
+    motivoConsulta:
+      raw.paciente.motivoConsulta ?? "No registrado",
+    status: asTypedString<string>(
+      raw.paciente.status,
+      "No registrado"
+    ),
+  };
+}
+
+function normalizeTriaje(raw: TriajeApi, id: string): TriajeDetailView {
+  const resultadoCalculado = asSemaforo(
+    raw.resultadoCalculado ?? raw.semaforo ?? raw.resultado,
+    "AMARILLO"
+  );
+
+  return {
+    id: String(raw.id ?? id),
+    pacienteId: getPacienteId(raw),
+    fecha:
+      raw.fecha ??
+      raw.fechaAplicacion ??
+      raw.createdAt ??
+      new Date().toISOString(),
+    tipo: raw.tipo ?? raw.tipoTriaje ?? "No especificado",
+    resultadoCalculado,
+    resultadoFinal: asSemaforo(
+      raw.resultadoFinal ?? raw.semaforo ?? raw.resultado,
+      resultadoCalculado
+    ),
+    evaluador: getEvaluadorName(
+      raw.evaluador ??
+        raw.evaluadorNombre ??
+        raw.psicologo ??
+        raw.psicologoAsignado,
+      "No registrado"
+    ),
+    derivadoA: raw.derivadoA ?? raw.derivacion ?? null,
+    respuestas: normalizeRespuestas(
+      raw.respuestas ?? raw.answers ?? raw.detalle
+    ),
+  };
+}
+
+export default function TriajeDetailPage() {
+  const params = useParams<{ id: string }>();
+  const id = Array.isArray(params.id) ? params.id[0] : params.id;
+
+  const [triaje, setTriaje] = useState<TriajeDetailView | null>(null);
+  const [paciente, setPaciente] = useState<PacienteView | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let isMounted = true;
+
+    async function loadTriaje() {
+      if (!id) {
+        setIsLoading(false);
+        return;
+      }
+
+      try {
+        const triajeApi = await getTriajeById(id);
+
+        if (!isMounted) return;
+
+        const triajeNormalizado = normalizeTriaje(triajeApi, id);
+        setTriaje(triajeNormalizado);
+        const pacienteFromTriaje = normalizePacienteFromTriaje(triajeApi);
+
+        if (pacienteFromTriaje) {
+          setPaciente(pacienteFromTriaje);
+          return;
+        }
+
+        if (triajeNormalizado.pacienteId) {
+          try {
+            const pacienteApi = await getPacienteById(
+              triajeNormalizado.pacienteId
+            );
+
+            if (!isMounted) return;
+
+            setPaciente(normalizePaciente(pacienteApi));
+          } catch (error) {
+            console.error("Error cargando paciente asociado al triaje:", error);
+
+            if (!isMounted) return;
+
+            setPaciente(null);
+          }
+        }
+      } catch (error) {
+        console.error("Error cargando triaje:", error);
+
+        if (!isMounted) return;
+
+        const message =
+          error instanceof Error
+            ? error.message
+            : "No se pudo cargar el triaje seleccionado.";
+
+        setError(message);
+        setTriaje(null);
+        setPaciente(null);
+      } finally {
+        if (isMounted) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    loadTriaje();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [id]);
+
+  const backHref = paciente
+    ? `/pacientes/${paciente.id}`
+    : triaje?.pacienteId
+      ? `/pacientes/${triaje.pacienteId}`
+      : "/pacientes";
+
+  if (isLoading) {
+    return (
+      <AppShell>
+        <div className="rounded-2xl border border-gray-200 bg-white p-8 text-center shadow-sm">
+          <p className="text-sm text-gray-500">
+            Cargando detalle del triaje...
+          </p>
+        </div>
+      </AppShell>
+    );
+  }
+
+  if (error || !triaje) {
+    return (
+      <AppShell>
+        <div className="rounded-2xl border border-red-200 bg-red-50 p-8 text-center">
+          <h1 className="text-lg font-bold text-red-800">
+            No se pudo cargar el triaje
+          </h1>
+          <p className="mt-2 text-sm text-red-700">
+            {error || "Intenta nuevamente."}
+          </p>
+        </div>
+      </AppShell>
+    );
+  }
 
   return (
-    <main className="min-h-screen bg-gray-50 px-4 py-6 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-7xl space-y-6">
+    <AppShell>
+      <div className="space-y-6">
+
         <div>
           <Link
-            href={paciente ? `/pacientes/${paciente.id}` : "/pacientes"}
+            href={backHref}
             className="inline-flex items-center gap-2 text-sm font-semibold text-blue-600 hover:text-blue-700"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -85,8 +473,14 @@ export default async function TriajeDetailPage({
                 <InfoItem label="Nombre" value={paciente.nombre} />
                 <InfoItem label="Edad" value={`${paciente.edad} años`} />
                 <InfoItem label="Categoría" value={paciente.categoria} />
-                <InfoItem label="Sector vivienda" value={paciente.sectorVivienda} />
-                <InfoItem label="Motivo de consulta" value={paciente.motivoConsulta} />
+                <InfoItem
+                  label="Sector vivienda"
+                  value={paciente.sectorVivienda}
+                />
+                <InfoItem
+                  label="Motivo de consulta"
+                  value={paciente.motivoConsulta}
+                />
                 <InfoItem label="Status" value={paciente.status} />
               </div>
             ) : (
@@ -114,23 +508,20 @@ export default async function TriajeDetailPage({
             </div>
 
             <div className="mt-6 space-y-4">
-              <InfoItem
-                label="Fecha"
-                value={new Date(triaje.fecha).toLocaleString("es-VE")}
-              />
+              <InfoItem label="Fecha" value={formatDate(triaje.fecha)} />
 
               <InfoItem label="Evaluador" value={triaje.evaluador} />
 
               <InfoItem
                 label="Resultado calculado"
-                value={triaje.resultadoCalculado}
+                value={triaje.resultadoCalculado ?? "No disponible"}
               />
 
               <InfoItem
                 label="Resultado final"
-                value={triaje.resultadoFinal}
+                value={triaje.resultadoFinal ?? "No disponible"}
               />
-
+              
               <InfoItem
                 label="Derivado a"
                 value={triaje.derivadoA || "No especificado"}
@@ -144,14 +535,28 @@ export default async function TriajeDetailPage({
             Respuestas del triaje
           </h2>
 
-          <p className="mt-2 text-sm leading-6 text-gray-500">
-            Esta sección queda preparada para mostrar las respuestas completas
-            cuando el backend devuelva el detalle del triaje. Por ahora el mock
-            solo contiene el resumen.
-          </p>
+          {triaje.respuestas.length === 0 ? (
+            <p className="mt-2 text-sm leading-6 text-gray-500">
+              El backend no devolvió respuestas detalladas para este triaje.
+              Por ahora se muestra el resumen clínico disponible.
+            </p>
+          ) : (
+            <div className="mt-5 divide-y divide-gray-100">
+              {triaje.respuestas.map((respuesta, index) => (
+                <div key={`${respuesta.pregunta}-${index}`} className="py-4">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                    {respuesta.pregunta}
+                  </p>
+                  <p className="mt-1 whitespace-pre-line text-sm font-medium leading-6 text-gray-800">
+                    {respuesta.respuesta}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
         </section>
       </div>
-    </main>
+    </AppShell>
   );
 }
 
