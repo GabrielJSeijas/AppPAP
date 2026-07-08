@@ -3,7 +3,6 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { ShieldAlert, UserCheck, UserX, UsersRound } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
-import { mockPsicologos } from "@/lib/mockData";
 import { getPsicologos, type PsicologoApi } from "@/services/psicologos";
 
 type RolFiltro =
@@ -15,7 +14,21 @@ type RolFiltro =
 
 type EstadoFiltro = "TODOS" | "ACTIVO" | "INACTIVO";
 
-type PsicologoView = (typeof mockPsicologos)[number];
+type PsicologoView = {
+  id: string;
+  nombre: string;
+  email: string;
+  rol: "ADMIN" | "COORDINADOR" | "SUPERVISOR" | "PSICOLOGO";
+  estado: "ACTIVO" | "INACTIVO";
+  titulo: string;
+  numeroPsicologo: string;
+  cedula: string;
+  especializacion: string;
+  comision: string;
+  casosAsignados: number;
+  casosRojos: number;
+  ultimoAcceso: string;
+};
 
 const initialRolFiltro: RolFiltro = "TODOS";
 const initialEstadoFiltro: EstadoFiltro = "TODOS";
@@ -58,13 +71,10 @@ function normalizeRolValue(value: unknown, fallback: PsicologoView["rol"]) {
 
   const normalized = value.toUpperCase();
 
-  if (normalized === "SUPERVISOR") {
-    return "COORDINADOR" as PsicologoView["rol"];
-  }
-
   if (
     normalized === "ADMIN" ||
     normalized === "COORDINADOR" ||
+    normalized === "SUPERVISOR" ||
     normalized === "PSICOLOGO"
   ) {
     return normalized as PsicologoView["rol"];
@@ -189,36 +199,36 @@ export default function PsicologosPage() {
     useState<PsicologoView[]>([]);
 
   const [isLoading, setIsLoading] = useState(true);
-  const [usingFallback, setUsingFallback] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     let isMounted = true;
 
     async function loadPsicologos() {
+      setError("");
+
       try {
         const psicologosApi = await getPsicologos();
 
         if (!isMounted) return;
 
         const psicologosNormalizados = psicologosApi
-          .map((psicologo, index) =>
-            normalizePsicologo(psicologo, index)
-          )
+          .map((psicologo, index) => normalizePsicologo(psicologo, index))
           .sort((a, b) => b.casosRojos - a.casosRojos);
 
         setPsicologos(psicologosNormalizados);
-        setUsingFallback(false);
       } catch (error) {
         console.error("Error cargando psicólogos:", error);
 
         if (!isMounted) return;
 
-        setPsicologos(
-          [...mockPsicologos].sort(
-            (a, b) => b.casosRojos - a.casosRojos
-          )
-        );
-        setUsingFallback(true);
+        const message =
+          error instanceof Error
+            ? error.message
+            : "No se pudieron cargar los psicólogos.";
+
+        setError(message);
+        setPsicologos([]);
       } finally {
         if (isMounted) {
           setIsLoading(false);
@@ -297,9 +307,9 @@ export default function PsicologosPage() {
           </Link>
         </div>
 
-        {usingFallback ? (
-          <div className="rounded-xl border border-yellow-200 bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
-            Mostrando información de respaldo mock.
+        {error ? (
+          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+            {error}
           </div>
         ) : null}
 
@@ -421,11 +431,15 @@ export default function PsicologosPage() {
           ) : psicologosFiltrados.length === 0 ? (
             <div className="p-8 text-center">
               <p className="text-sm font-semibold text-gray-700">
-                No hay psicólogos que coincidan con los filtros.
+                {psicologos.length === 0
+                  ? "Todavía no hay psicólogos registrados."
+                  : "No hay psicólogos que coincidan con los filtros."}
               </p>
 
               <p className="mt-1 text-sm text-gray-500">
-                Prueba cambiando el rol o el estado seleccionado.
+                {psicologos.length === 0
+                  ? "Cuando se registren psicólogos, aparecerán en esta tabla."
+                  : "Prueba cambiando el rol o el estado seleccionado."}
               </p>
 
               <div className="mt-5">

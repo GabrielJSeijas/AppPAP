@@ -34,7 +34,7 @@ export async function apiFetch<T>(
     localStorage.removeItem("app_pap_user");
 
     document.cookie =
-      "app_pap_mock_session=; path=/; max-age=0; SameSite=Lax";
+      "app_pap_session=; path=/; max-age=0; SameSite=Lax";
 
     window.location.href = "/login";
 

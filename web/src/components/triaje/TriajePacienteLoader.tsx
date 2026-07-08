@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import type { Paciente } from "@/types/pacientes";
-import { mockPacientes } from "@/lib/mockData";
 import { getPacienteById, type PacienteApi } from "@/services/pacientes";
 import { AdultosForm } from "@/components/triaje/AdultosForm";
 import { NnaForm } from "@/components/triaje/NnaForm";
@@ -11,8 +10,6 @@ type TriajePacienteLoaderProps = {
   pacienteId: string;
   tipo: "ADULTOS" | "NNA";
 };
-
-type PacienteView = (typeof mockPacientes)[number];
 
 function asNumber(value: unknown, fallback: number) {
   const parsed = Number(value);
@@ -32,6 +29,14 @@ function asTypedString<T>(value: unknown, fallback: T) {
   return fallback;
 }
 
+function asOptionalTypedString<T>(value: unknown) {
+  if (typeof value === "string" && value.trim().length > 0) {
+    return value as T;
+  }
+
+  return undefined;
+}
+
 function asStringArray(value: unknown, fallback: string[]) {
   if (Array.isArray(value)) {
     return value
@@ -42,36 +47,38 @@ function asStringArray(value: unknown, fallback: string[]) {
   return fallback;
 }
 
-function normalizePaciente(raw: PacienteApi, fallback: PacienteView): Paciente {
+function normalizePaciente(raw: PacienteApi): Paciente {
   return {
-    ...fallback,
-    id: String(raw.id ?? fallback.id),
-    nombre: raw.nombre ?? raw.name ?? fallback.nombre,
-    edad: asNumber(raw.edad, fallback.edad),
-    sexo: asTypedString<PacienteView["sexo"]>(
+    id: String(raw.id ?? ""),
+    nombre: raw.nombre ?? raw.name ?? "Paciente sin nombre",
+    edad: asNumber(raw.edad, 0),
+    sexo: asTypedString<Paciente["sexo"]>(
       raw.sexo ?? raw.genero,
-      fallback.sexo
+      "NO_ESPECIFICA" as Paciente["sexo"]
     ),
-    categoria: asTypedString<PacienteView["categoria"]>(
+    categoria: asTypedString<Paciente["categoria"]>(
       raw.categoria,
-      fallback.categoria
+      "ADULTO" as Paciente["categoria"]
     ),
-    status: asTypedString<PacienteView["status"]>(
+    status: asTypedString<Paciente["status"]>(
       raw.status ?? raw.estado,
-      fallback.status
+      "PAP" as Paciente["status"]
     ),
-    semaforo: asTypedString<PacienteView["semaforo"]>(
-      raw.semaforo ?? raw.prioridad,
-      fallback.semaforo
+    semaforo: asOptionalTypedString<Paciente["semaforo"]>(
+      raw.semaforo ?? raw.prioridad
     ),
     motivoConsulta:
-      raw.motivoConsulta ?? raw.motivo ?? fallback.motivoConsulta,
+      raw.motivoConsulta ?? raw.motivo ?? "No registrado",
     sectorVivienda:
       raw.sectorVivienda ??
       raw.ubicacion ??
       raw.campamento ??
-      fallback.sectorVivienda,
-    sintomas: asStringArray(raw.sintomas, fallback.sintomas),
+      "No registrado",
+    sintomas: asStringArray(
+      raw.sintomas ?? raw.sintomasDetectados ?? raw.symptoms,
+      []
+    ),
+    riesgoSuicida: Boolean(raw.riesgoSuicida),
   };
 }
 
@@ -87,22 +94,26 @@ export function TriajePacienteLoader({
     let isMounted = true;
 
     async function loadPaciente() {
+      setError("");
+
       try {
         const pacienteApi = await getPacienteById(pacienteId);
 
         if (!isMounted) return;
 
-        const fallback =
-          mockPacientes.find((item) => String(item.id) === String(pacienteId)) ??
-          mockPacientes[0];
-
-        setPaciente(normalizePaciente(pacienteApi, fallback));
+        setPaciente(normalizePaciente(pacienteApi));
       } catch (error) {
         console.error("Error cargando paciente para triaje:", error);
 
         if (!isMounted) return;
 
-        setError("No se pudo cargar el paciente seleccionado.");
+        const message =
+          error instanceof Error
+            ? error.message
+            : "No se pudo cargar el paciente seleccionado.";
+
+        setError(message);
+        setPaciente(null);
       } finally {
         if (isMounted) {
           setIsLoading(false);

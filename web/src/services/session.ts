@@ -1,6 +1,6 @@
 export const ACCESS_TOKEN_KEY = "app_pap_access_token";
 export const USER_KEY = "app_pap_user";
-export const SESSION_COOKIE_KEY = "app_pap_mock_session";
+export const SESSION_COOKIE_KEY = "app_pap_session";
 
 export function getAccessToken() {
   if (typeof window === "undefined") return null;

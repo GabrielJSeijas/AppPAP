@@ -3,10 +3,10 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Plus } from "lucide-react";
-import { mockPacientes } from "@/lib/mockData";
 import { PacientesFilters } from "./PacientesFilters";
 import type { PacientesFiltersState } from "./PacientesFilters";
 import { PacientesTable } from "./PacientesTable";
+import type { Paciente } from "@/types/pacientes";
 import { getPacientes, type PacienteApi } from "@/services/pacientes";
 
 const initialFilters: PacientesFiltersState = {
@@ -16,7 +16,7 @@ const initialFilters: PacientesFiltersState = {
   semaforo: "",
 };
 
-type PacienteView = (typeof mockPacientes)[number];
+type PacienteView = Paciente;
 
 function asNumber(value: unknown, fallback: number) {
   const parsed = Number(value);
@@ -36,51 +36,71 @@ function asTypedString<T>(value: unknown, fallback: T) {
   return fallback;
 }
 
-function normalizePaciente(raw: PacienteApi, index: number): PacienteView {
-  const fallback =
-    mockPacientes[index % mockPacientes.length] ?? mockPacientes[0];
+function asOptionalTypedString<T>(value: unknown) {
+  if (typeof value === "string" && value.trim().length > 0) {
+    return value as T;
+  }
 
+  return undefined;
+}
+
+function asStringArray(value: unknown, fallback: string[]) {
+  if (Array.isArray(value)) {
+    return value
+      .filter((item) => typeof item === "string" && item.trim().length > 0)
+      .map((item) => item.trim());
+  }
+
+  return fallback;
+}
+
+function normalizePaciente(raw: PacienteApi, index: number): PacienteView {
   return {
-    ...fallback,
-    id: String(raw.id ?? fallback.id),
-    nombre: raw.nombre ?? raw.name ?? fallback.nombre,
-    edad: asNumber(raw.edad, fallback.edad),
+    id: String(raw.id ?? `paciente-${index}`),
+    nombre: raw.nombre ?? raw.name ?? "Paciente sin nombre",
+    edad: asNumber(raw.edad, 0),
     sexo: asTypedString<PacienteView["sexo"]>(
       raw.sexo ?? raw.genero,
-      fallback.sexo
+      "NO_ESPECIFICA" as PacienteView["sexo"]
     ),
     categoria: asTypedString<PacienteView["categoria"]>(
       raw.categoria,
-      fallback.categoria
+      "ADULTO" as PacienteView["categoria"]
     ),
     status: asTypedString<PacienteView["status"]>(
       raw.status ?? raw.estado,
-      fallback.status
+      "PAP" as PacienteView["status"]
     ),
-    semaforo: asTypedString<PacienteView["semaforo"]>(
-      raw.semaforo ?? raw.prioridad,
-      fallback.semaforo
+    semaforo: asOptionalTypedString<PacienteView["semaforo"]>(
+      raw.semaforo ?? raw.prioridad
     ),
     motivoConsulta:
-      raw.motivoConsulta ?? raw.motivo ?? fallback.motivoConsulta,
+      raw.motivoConsulta ?? raw.motivo ?? "No registrado",
     sectorVivienda:
       raw.sectorVivienda ??
       raw.ubicacion ??
       raw.campamento ??
-      fallback.sectorVivienda,
+      "No registrado",
+    sintomas: asStringArray(
+      raw.sintomas ?? raw.sintomasDetectados ?? raw.symptoms,
+      []
+    ),
+    riesgoSuicida: Boolean(raw.riesgoSuicida)
   };
 }
 
 export function PacientesClient() {
   const [filters, setFilters] = useState<PacientesFiltersState>(initialFilters);
-  const [pacientes, setPacientes] = useState<PacienteView[]>(mockPacientes);
+  const [pacientes, setPacientes] = useState<PacienteView[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [usingFallback, setUsingFallback] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     let isMounted = true;
 
     async function loadPacientes() {
+      setError("");
+
       try {
         const pacientesApi = await getPacientes();
 
@@ -90,17 +110,19 @@ export function PacientesClient() {
           normalizePaciente(paciente, index)
         );
 
-        setPacientes(
-          pacientesNormalizados.length > 0
-            ? pacientesNormalizados
-            : mockPacientes
-        );
-        setUsingFallback(pacientesNormalizados.length === 0);
-      } catch {
+        setPacientes(pacientesNormalizados);
+      } catch (error) {
+        console.error("Error cargando pacientes:", error);
+
         if (!isMounted) return;
 
-        setPacientes(mockPacientes);
-        setUsingFallback(true);
+        const message =
+          error instanceof Error
+            ? error.message
+            : "No se pudieron cargar los pacientes.";
+
+        setError(message);
+        setPacientes([]);
       } finally {
         if (isMounted) {
           setIsLoading(false);
@@ -162,6 +184,12 @@ export function PacientesClient() {
         </Link>
       </header>
 
+      {error ? (
+        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+          {error}
+        </div>
+      ) : null}
+
       <PacientesFilters filters={filters} onChange={setFilters} />
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -179,11 +207,6 @@ export function PacientesClient() {
                 {pacientes.length}
               </span>{" "}
               pacientes
-              {usingFallback ? (
-                <span className="ml-2 rounded-full bg-yellow-100 px-2 py-0.5 text-xs font-semibold text-yellow-800">
-                  Modo respaldo mock
-                </span>
-              ) : null}
             </>
           )}
         </p>
@@ -197,7 +220,17 @@ export function PacientesClient() {
         </button>
       </div>
 
-      <PacientesTable pacientes={pacientesFiltrados} />
+      {!isLoading && pacientesFiltrados.length === 0 ? (
+        <div className="rounded-2xl border border-gray-200 bg-white p-8 text-center shadow-sm">
+          <p className="text-sm text-gray-500">
+            {pacientes.length === 0
+              ? "Todavía no hay pacientes registrados."
+              : "No hay pacientes que coincidan con los filtros."}
+          </p>
+        </div>
+      ) : (
+        <PacientesTable pacientes={pacientesFiltrados} />
+      )}
     </div>
   );
 }

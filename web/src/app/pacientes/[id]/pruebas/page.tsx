@@ -1,5 +1,8 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { useParams } from "next/navigation";
 import {
   ArrowLeft,
   FileText,
@@ -7,19 +10,44 @@ import {
   Upload,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
-import { mockPacientes, mockPruebas } from "@/lib/mockData";
+import { getPacienteById, type PacienteApi } from "@/services/pacientes";
+import {
+  getPruebasByPacienteId,
+  type PruebaApi,
+} from "@/services/pruebas";
 
-type PruebasPageProps = {
-  params: Promise<{
-    id: string;
-  }>;
+type PacienteView = {
+  id: string;
+  nombre: string;
+  edad: number;
+  categoria: string;
+};
+
+type PruebaView = {
+  id: string;
+  pacienteId: string;
+  titulo: string;
+  tipo: string;
+  estado: string;
+  fecha: string;
+  evaluador: string;
+  descripcion?: string;
+  observaciones?: string;
+  archivoNombre?: string;
+  downloadUrl?: string;
 };
 
 function formatDate(value: string) {
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return "Fecha no disponible";
+  }
+
   return new Intl.DateTimeFormat("es-VE", {
     dateStyle: "medium",
     timeStyle: "short",
-  }).format(new Date(value));
+  }).format(date);
 }
 
 function getEstadoClass(estado: string) {
@@ -34,18 +62,171 @@ function getEstadoClass(estado: string) {
   return "bg-gray-100 text-gray-600";
 }
 
-export default async function PruebasPacientePage({ params }: PruebasPageProps) {
-  const { id } = await params;
+function asNumber(value: unknown, fallback: number) {
+  const parsed = Number(value);
 
-  const paciente = mockPacientes.find((item) => item.id === id);
-
-  if (!paciente) {
-    notFound();
+  if (Number.isFinite(parsed)) {
+    return parsed;
   }
 
-  const pruebas = mockPruebas
-    .filter((item) => item.pacienteId === paciente.id)
-    .sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime());
+  return fallback;
+}
+
+function getEvaluadorName(value: unknown) {
+  if (typeof value === "string" && value.trim().length > 0) {
+    return value;
+  }
+
+  if (value && typeof value === "object") {
+    const item = value as {
+      nombre?: string;
+      name?: string;
+      email?: string;
+    };
+
+    return item.nombre ?? item.name ?? item.email ?? "No registrado";
+  }
+
+  return "No registrado";
+}
+
+function normalizePaciente(raw: PacienteApi): PacienteView {
+  return {
+    id: String(raw.id ?? ""),
+    nombre: raw.nombre ?? raw.name ?? "Paciente sin nombre",
+    edad: asNumber(raw.edad, 0),
+    categoria: raw.categoria ?? "No registrada",
+  };
+}
+
+function normalizePrueba(raw: PruebaApi, pacienteId: string): PruebaView | null {
+  if (!raw.id) {
+    return null;
+  }
+
+  return {
+    id: String(raw.id),
+    pacienteId: String(raw.pacienteId ?? pacienteId),
+    titulo: raw.titulo ?? raw.nombre ?? "Prueba sin título",
+    tipo: raw.tipo ?? "No especificado",
+    estado: raw.estado ?? raw.status ?? "PENDIENTE",
+    fecha:
+      raw.fecha ??
+      raw.createdAt ??
+      raw.updatedAt ??
+      new Date().toISOString(),
+    evaluador: getEvaluadorName(
+      raw.evaluador ?? raw.evaluadorNombre ?? raw.psicologo
+    ),
+    descripcion: raw.descripcion,
+    observaciones: raw.observaciones,
+    archivoNombre:
+      raw.archivoNombre ??
+      raw.filename ??
+      raw.fileName,
+    downloadUrl: raw.downloadUrl ?? raw.url,
+  };
+}
+
+export default function PruebasPacientePage() {
+  const params = useParams<{ id: string }>();
+  const id = Array.isArray(params.id) ? params.id[0] : params.id;
+
+  const [paciente, setPaciente] = useState<PacienteView | null>(null);
+  const [pruebas, setPruebas] = useState<PruebaView[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let isMounted = true;
+
+    async function loadPruebas() {
+      if (!id) {
+        setIsLoading(false);
+        return;
+      }
+
+      setError("");
+
+      try {
+        const [pacienteApi, pruebasApi] = await Promise.all([
+          getPacienteById(id),
+          getPruebasByPacienteId(id),
+        ]);
+
+        if (!isMounted) return;
+
+        const pruebasNormalizadas = pruebasApi
+          .map((prueba) => normalizePrueba(prueba, id))
+          .filter((prueba): prueba is PruebaView => Boolean(prueba))
+          .sort(
+            (a, b) =>
+              new Date(b.fecha).getTime() - new Date(a.fecha).getTime()
+          );
+
+        setPaciente(normalizePaciente(pacienteApi));
+        setPruebas(pruebasNormalizadas);
+      } catch (error) {
+        console.error("Error cargando pruebas del paciente:", error);
+
+        if (!isMounted) return;
+
+        const message =
+          error instanceof Error
+            ? error.message
+            : "No se pudieron cargar las pruebas del paciente.";
+
+        setError(message);
+        setPaciente(null);
+        setPruebas([]);
+      } finally {
+        if (isMounted) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    loadPruebas();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [id]);
+
+  const enRevision = pruebas.filter(
+    (item) => item.estado === "EN_REVISION"
+  ).length;
+
+  const revisadas = pruebas.filter(
+    (item) => item.estado === "REVISADA"
+  ).length;
+
+  if (isLoading) {
+    return (
+      <AppShell>
+        <div className="rounded-2xl border border-gray-200 bg-white p-8 text-center shadow-sm">
+          <p className="text-sm text-gray-500">
+            Cargando pruebas del paciente...
+          </p>
+        </div>
+      </AppShell>
+    );
+  }
+
+  if (error || !paciente) {
+    return (
+      <AppShell>
+        <div className="rounded-2xl border border-red-200 bg-red-50 p-8 text-center">
+          <h1 className="text-lg font-bold text-red-800">
+            No se pudieron cargar las pruebas
+          </h1>
+          <p className="mt-2 text-sm text-red-700">
+            {error || "No se encontró el paciente seleccionado."}
+          </p>
+        </div>
+      </AppShell>
+    );
+  }
 
   return (
     <AppShell>
@@ -76,7 +257,9 @@ export default async function PruebasPacientePage({ params }: PruebasPageProps) 
 
             <button
               type="button"
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
+              disabled
+              className="inline-flex cursor-not-allowed items-center justify-center gap-2 rounded-xl bg-gray-100 px-4 py-2.5 text-sm font-semibold text-gray-400"
+              title="Pendiente conectar flujo de subida"
             >
               <Upload className="h-4 w-4" />
               Registrar prueba
@@ -99,7 +282,7 @@ export default async function PruebasPacientePage({ params }: PruebasPageProps) 
               En revisión
             </p>
             <p className="mt-2 text-3xl font-bold text-yellow-900">
-              {pruebas.filter((item) => item.estado === "EN_REVISION").length}
+              {enRevision}
             </p>
           </div>
 
@@ -108,7 +291,7 @@ export default async function PruebasPacientePage({ params }: PruebasPageProps) 
               Revisadas
             </p>
             <p className="mt-2 text-3xl font-bold text-green-900">
-              {pruebas.filter((item) => item.estado === "REVISADA").length}
+              {revisadas}
             </p>
           </div>
         </section>
@@ -135,8 +318,8 @@ export default async function PruebasPacientePage({ params }: PruebasPageProps) 
               </p>
 
               <p className="mt-1 text-sm text-gray-500">
-                Más adelante aquí se podrán subir imágenes, documentos o notas
-                clínicas asociadas.
+                Cuando se registren pruebas reales en el backend, aparecerán
+                aquí.
               </p>
             </div>
           ) : (
@@ -175,37 +358,50 @@ export default async function PruebasPacientePage({ params }: PruebasPageProps) 
                         {formatDate(prueba.fecha)} · {prueba.evaluador}
                       </p>
 
-                      {prueba.descripcion && (
+                      {prueba.descripcion ? (
                         <p className="mt-2 text-sm leading-6 text-gray-700">
                           {prueba.descripcion}
                         </p>
-                      )}
+                      ) : null}
 
-                      {prueba.archivoNombre && (
+                      {prueba.archivoNombre ? (
                         <p className="mt-2 text-sm font-medium text-gray-600">
                           Archivo: {prueba.archivoNombre}
                         </p>
-                      )}
+                      ) : null}
 
-                      {prueba.observaciones && (
+                      {prueba.observaciones ? (
                         <p className="mt-3 rounded-xl bg-gray-50 px-4 py-3 text-sm leading-6 text-gray-700">
                           {prueba.observaciones}
                         </p>
-                      )}
+                      ) : null}
                     </div>
                   </div>
 
                   <div className="flex gap-3 lg:justify-end">
-                    <button
-                      type="button"
-                      className="rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 shadow-sm transition hover:bg-gray-50"
-                    >
-                      Ver archivo
-                    </button>
+                    {prueba.downloadUrl ? (
+                      <a
+                        href={prueba.downloadUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 shadow-sm transition hover:bg-gray-50"
+                      >
+                        Ver archivo
+                      </a>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled
+                        className="rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm font-semibold text-gray-400"
+                      >
+                        Sin archivo
+                      </button>
+                    )}
 
                     <button
                       type="button"
-                      className="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
+                      disabled
+                      className="rounded-xl bg-gray-100 px-4 py-2.5 text-sm font-semibold text-gray-400"
                     >
                       Revisar
                     </button>

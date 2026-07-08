@@ -12,7 +12,6 @@ import {
   UserRound,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
-import { mockPsicologos } from "@/lib/mockData";
 import { getStoredUser, clearSession } from "@/services/session";
 import { getCurrentUser } from "@/services/auth";
 
@@ -23,6 +22,15 @@ type StoredUser = {
   email?: string;
   rol?: string;
   role?: string;
+  estado?: string;
+  titulo?: string;
+  numeroPsicologo?: string;
+  cedula?: string;
+  especializacion?: string;
+  comision?: string;
+  casosAsignados?: number;
+  casosRojos?: number;
+  ultimoAcceso?: string;
 };
 
 function formatDate(value: string) {
@@ -62,6 +70,57 @@ function getEstadoClass(estado: string) {
   return "bg-gray-100 text-gray-600";
 }
 
+function asNumber(value: unknown, fallback: number) {
+  const parsed = Number(value);
+
+  if (Number.isFinite(parsed)) {
+    return parsed;
+  }
+
+  return fallback;
+}
+
+function normalizeRol(value: unknown) {
+  if (typeof value !== "string") {
+    return "PSICOLOGO";
+  }
+
+  const normalized = value.toUpperCase();
+
+  if (
+    normalized === "ADMIN" ||
+    normalized === "COORDINADOR" ||
+    normalized === "SUPERVISOR" ||
+    normalized === "PSICOLOGO"
+  ) {
+    return normalized;
+  }
+
+  return "PSICOLOGO";
+}
+
+function normalizeEstado(value: unknown) {
+  if (typeof value !== "string") {
+    return "ACTIVO";
+  }
+
+  const normalized = value.toUpperCase();
+
+  if (normalized === "ACTIVE") {
+    return "ACTIVO";
+  }
+
+  if (normalized === "INACTIVE") {
+    return "INACTIVO";
+  }
+
+  if (normalized === "ACTIVO" || normalized === "INACTIVO") {
+    return normalized;
+  }
+
+  return "ACTIVO";
+}
+
 export default function PerfilPage() {
   const router = useRouter();
   const [storedUser, setStoredUser] = useState<StoredUser | null>(null);
@@ -99,39 +158,33 @@ export default function PerfilPage() {
   const psicologo = useMemo(() => {
     if (!storedUser) return null;
 
-    const rol = storedUser.rol ?? storedUser.role ?? "PSICOLOGO";
+    const rol = normalizeRol(storedUser.rol ?? storedUser.role);
+
     const nombre =
       storedUser.nombre ??
       storedUser.name ??
       (rol === "ADMIN" ? "Administrador App PAP" : "Usuario App PAP");
 
-    const mockByEmail = mockPsicologos.find(
-      (item) => item.email === storedUser.email
-    );
-
-    const fallbackMock =
-      mockByEmail ??
-      mockPsicologos.find((item) => item.estado === "ACTIVO") ??
-      mockPsicologos[0];
-
     return {
-      id: storedUser.id ?? fallbackMock?.id ?? "usuario-actual",
+      id: storedUser.id ?? "usuario-actual",
       nombre,
       titulo:
-        fallbackMock?.titulo ??
+        storedUser.titulo ??
         (rol === "ADMIN"
           ? "Administrador de plataforma"
-          : "Psicólogo registrado"),
-      email: storedUser.email ?? fallbackMock?.email ?? "No disponible",
+          : rol === "COORDINADOR" || rol === "SUPERVISOR"
+            ? "Coordinador clínico"
+            : "Psicólogo registrado"),
+      email: storedUser.email ?? "No disponible",
       rol,
-      estado: fallbackMock?.estado ?? "ACTIVO",
-      casosAsignados: fallbackMock?.casosAsignados ?? 0,
-      casosRojos: fallbackMock?.casosRojos ?? 0,
-      numeroPsicologo: fallbackMock?.numeroPsicologo ?? "No disponible",
-      cedula: fallbackMock?.cedula ?? "No disponible",
-      especializacion: fallbackMock?.especializacion ?? "No disponible",
-      comision: fallbackMock?.comision ?? "No disponible",
-      ultimoAcceso: fallbackMock?.ultimoAcceso ?? new Date().toISOString(),
+      estado: normalizeEstado(storedUser.estado),
+      casosAsignados: asNumber(storedUser.casosAsignados, 0),
+      casosRojos: asNumber(storedUser.casosRojos, 0),
+      numeroPsicologo: storedUser.numeroPsicologo ?? "No disponible",
+      cedula: storedUser.cedula ?? "No disponible",
+      especializacion: storedUser.especializacion ?? "No disponible",
+      comision: storedUser.comision ?? "No disponible",
+      ultimoAcceso: storedUser.ultimoAcceso ?? new Date().toISOString(),
     };
   }, [storedUser]);
 
@@ -207,7 +260,8 @@ export default function PerfilPage() {
             <div className="flex flex-col gap-3 sm:flex-row lg:justify-end">
               <button
                 type="button"
-                className="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
+                disabled
+                className="rounded-xl bg-gray-100 px-4 py-2.5 text-sm font-semibold text-gray-400"
               >
                 Editar perfil
               </button>

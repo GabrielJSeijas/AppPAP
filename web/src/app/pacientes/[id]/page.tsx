@@ -4,15 +4,23 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { AppShell } from "@/components/layout/AppShell";
 import { PacienteDetail } from "@/components/pacientes/PacienteDetail";
-import { mockPacientes, mockTriajes } from "@/lib/mockData";
+import type { Paciente, Semaforo } from "@/types/pacientes";
 import { getPacienteById, type PacienteApi } from "@/services/pacientes";
 import {
   getTriajesByPacienteId,
   type TriajeApi,
 } from "@/services/triajes";
 
-type PacienteView = (typeof mockPacientes)[number];
-type TriajeView = (typeof mockTriajes)[number];
+type TriajeView = {
+  id: string;
+  pacienteId: string;
+  fecha: string;
+  tipo: "ADULTOS" | "NNA";
+  resultadoCalculado: Semaforo;
+  resultadoFinal: Semaforo;
+  evaluador: string;
+  derivadoA?: string;
+};
 
 function asNumber(value: unknown, fallback: number) {
   const parsed = Number(value);
@@ -32,6 +40,14 @@ function asTypedString<T>(value: unknown, fallback: T) {
   return fallback;
 }
 
+function asOptionalTypedString<T>(value: unknown) {
+  if (typeof value === "string" && value.trim().length > 0) {
+    return value as T;
+  }
+
+  return undefined;
+}
+
 function asStringArray(value: unknown, fallback: string[]) {
   if (Array.isArray(value)) {
     return value
@@ -42,55 +58,39 @@ function asStringArray(value: unknown, fallback: string[]) {
   return fallback;
 }
 
-function normalizePaciente(
-  raw: PacienteApi,
-  fallback: PacienteView
-): PacienteView {
-  return {
-    ...fallback,
-    id: String(raw.id ?? fallback.id),
-    nombre: raw.nombre ?? raw.name ?? fallback.nombre,
-    edad: asNumber(raw.edad, fallback.edad),
-    sexo: asTypedString<PacienteView["sexo"]>(
-      raw.sexo ?? raw.genero,
-      fallback.sexo
-    ),
-    categoria: asTypedString<PacienteView["categoria"]>(
-      raw.categoria,
-      fallback.categoria
-    ),
-    status: asTypedString<PacienteView["status"]>(
-      raw.status ?? raw.estado,
-      fallback.status
-    ),
-    semaforo: asTypedString<PacienteView["semaforo"]>(
-      raw.semaforo ?? raw.prioridad,
-      fallback.semaforo
-    ),
-    sintomas: asStringArray(
-      raw.sintomas ?? raw.sintomasDetectados ?? raw.symptoms,
-      fallback.sintomas
-    ),
-    motivoConsulta:
-      raw.motivoConsulta ?? raw.motivo ?? fallback.motivoConsulta,
-    sectorVivienda:
-      raw.sectorVivienda ??
-      raw.ubicacion ??
-      raw.campamento ??
-      fallback.sectorVivienda,
-  };
+function asSemaforo(value: unknown, fallback: Semaforo): Semaforo {
+  if (typeof value !== "string") {
+    return fallback;
+  }
+
+  const normalized = value.toUpperCase();
+
+  if (
+    normalized === "VERDE" ||
+    normalized === "AMARILLO" ||
+    normalized === "ROJO"
+  ) {
+    return normalized as Semaforo;
+  }
+
+  return fallback;
 }
 
-function getMockTriajesByPacienteId(id: string) {
-  return mockTriajes
-    .filter((triaje) => String(triaje.pacienteId) === String(id))
-    .sort(
-      (a, b) =>
-        new Date(b.fecha).getTime() - new Date(a.fecha).getTime()
-    );
+function asTipoTriaje(value: unknown): "ADULTOS" | "NNA" {
+  if (typeof value !== "string") {
+    return "ADULTOS";
+  }
+
+  const normalized = value.toUpperCase();
+
+  if (normalized === "NNA") {
+    return "NNA";
+  }
+
+  return "ADULTOS";
 }
 
-function getEvaluadorName(value: unknown, fallback: string) {
+function getEvaluadorName(value: unknown) {
   if (typeof value === "string" && value.trim().length > 0) {
     return value;
   }
@@ -102,57 +102,92 @@ function getEvaluadorName(value: unknown, fallback: string) {
       email?: string;
     };
 
-    return maybeUser.nombre ?? maybeUser.name ?? maybeUser.email ?? fallback;
+    return maybeUser.nombre ?? maybeUser.name ?? maybeUser.email ?? "No registrado";
   }
 
-  return fallback;
+  return "No registrado";
+}
+
+function normalizePaciente(raw: PacienteApi): Paciente {
+  return {
+    id: String(raw.id ?? ""),
+    nombre: raw.nombre ?? raw.name ?? "Paciente sin nombre",
+    edad: asNumber(raw.edad, 0),
+    sexo: asTypedString<Paciente["sexo"]>(
+      raw.sexo ?? raw.genero,
+      "NO_ESPECIFICA" as Paciente["sexo"]
+    ),
+    categoria: asTypedString<Paciente["categoria"]>(
+      raw.categoria,
+      "ADULTO" as Paciente["categoria"]
+    ),
+    status: asTypedString<Paciente["status"]>(
+      raw.status ?? raw.estado,
+      "PAP" as Paciente["status"]
+    ),
+    semaforo: asOptionalTypedString<Paciente["semaforo"]>(
+      raw.semaforo ?? raw.prioridad
+    ),
+    sintomas: asStringArray(
+      raw.sintomas ?? raw.sintomasDetectados ?? raw.symptoms,
+      []
+    ),
+    motivoConsulta:
+      raw.motivoConsulta ?? raw.motivo ?? "No registrado",
+    sectorVivienda:
+      raw.sectorVivienda ??
+      raw.ubicacion ??
+      raw.campamento ??
+      "No registrado",
+    riesgoSuicida: Boolean(raw.riesgoSuicida),
+  };
 }
 
 function normalizeTriaje(
   raw: TriajeApi,
-  index: number,
   pacienteId: string
-): TriajeView {
-  const fallback =
-    mockTriajes[index % mockTriajes.length] ?? mockTriajes[0];
+): TriajeView | null {
+  if (!raw.id) {
+    return null;
+  }
+
+  const resultadoCalculado = asSemaforo(
+    raw.resultadoCalculado ?? raw.semaforo ?? raw.resultado,
+    "AMARILLO"
+  );
 
   return {
-    ...fallback,
-    id: String(raw.id ?? fallback.id),
-    pacienteId: String(raw.pacienteId ?? pacienteId),
+    id: String(raw.id),
+    pacienteId: String(raw.pacienteId ?? raw.paciente?.id ?? pacienteId),
     fecha:
       raw.fecha ??
       raw.fechaAplicacion ??
       raw.createdAt ??
-      fallback.fecha,
-    tipo: asTypedString<TriajeView["tipo"]>(
-      raw.tipo ?? raw.tipoTriaje,
-      fallback.tipo
-    ),
-    resultadoFinal: asTypedString<TriajeView["resultadoFinal"]>(
+      new Date().toISOString(),
+    tipo: asTipoTriaje(raw.tipo ?? raw.tipoTriaje),
+    resultadoCalculado,
+    resultadoFinal: asSemaforo(
       raw.resultadoFinal ?? raw.semaforo ?? raw.resultado,
-      fallback.resultadoFinal
+      resultadoCalculado
     ),
     evaluador: getEvaluadorName(
       raw.evaluador ??
         raw.evaluadorNombre ??
         raw.psicologo ??
-        raw.psicologoAsignado,
-      fallback.evaluador
+        raw.psicologoAsignado
     ),
-    derivadoA: raw.derivadoA ?? raw.derivacion ?? fallback.derivadoA,
+    derivadoA: raw.derivadoA ?? raw.derivacion ?? undefined,
   };
 }
-
 
 export default function PacienteDetallePage() {
   const params = useParams<{ id: string }>();
   const id = Array.isArray(params.id) ? params.id[0] : params.id;
 
-  const [paciente, setPaciente] = useState<PacienteView | null>(null);
+  const [paciente, setPaciente] = useState<Paciente | null>(null);
   const [triajes, setTriajes] = useState<TriajeView[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [usingFallback, setUsingFallback] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     let isMounted = true;
@@ -163,6 +198,8 @@ export default function PacienteDetallePage() {
         return;
       }
 
+      setError("");
+
       try {
         const [pacienteApi, triajesApi] = await Promise.all([
           getPacienteById(id),
@@ -171,36 +208,29 @@ export default function PacienteDetallePage() {
 
         if (!isMounted) return;
 
-        const fallback =
-          mockPacientes.find((item) => String(item.id) === String(id)) ??
-          mockPacientes[0];
-
         const triajesNormalizados = triajesApi
-          .map((triaje, index) => normalizeTriaje(triaje, index, id))
+          .map((triaje) => normalizeTriaje(triaje, id))
+          .filter((triaje): triaje is TriajeView => Boolean(triaje))
           .sort(
             (a, b) =>
               new Date(b.fecha).getTime() - new Date(a.fecha).getTime()
           );
 
-        setPaciente(normalizePaciente(pacienteApi, fallback));
+        setPaciente(normalizePaciente(pacienteApi));
         setTriajes(triajesNormalizados);
-        setUsingFallback(false);
-      } catch {
+      } catch (error) {
+        console.error("Error cargando ficha del paciente:", error);
+
         if (!isMounted) return;
 
-        const fallback = mockPacientes.find(
-          (item) => String(item.id) === String(id)
-        );
+        const message =
+          error instanceof Error
+            ? error.message
+            : "No se pudo cargar la ficha del paciente.";
 
-        if (fallback) {
-          setPaciente(fallback);
-          setTriajes(getMockTriajesByPacienteId(id));
-          setUsingFallback(true);
-        } else {
-          setPaciente(null);
-          setTriajes([]);
-          setUsingFallback(true);
-        }
+        setError(message);
+        setPaciente(null);
+        setTriajes([]);
       } finally {
         if (isMounted) {
           setIsLoading(false);
@@ -227,15 +257,15 @@ export default function PacienteDetallePage() {
     );
   }
 
-  if (!paciente) {
+  if (error || !paciente) {
     return (
       <AppShell>
-        <div className="rounded-2xl border border-gray-200 bg-white p-8 text-center shadow-sm">
-          <h1 className="text-lg font-bold text-gray-900">
-            Paciente no encontrado
+        <div className="rounded-2xl border border-red-200 bg-red-50 p-8 text-center">
+          <h1 className="text-lg font-bold text-red-800">
+            No se pudo cargar el paciente
           </h1>
-          <p className="mt-2 text-sm text-gray-500">
-            No se pudo cargar la ficha del paciente seleccionado.
+          <p className="mt-2 text-sm text-red-700">
+            {error || "No se encontró la ficha del paciente seleccionado."}
           </p>
         </div>
       </AppShell>
@@ -244,15 +274,7 @@ export default function PacienteDetallePage() {
 
   return (
     <AppShell>
-      <div className="space-y-4">
-        {usingFallback ? (
-          <div className="rounded-xl border border-yellow-200 bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
-            Mostrando información de respaldo mock.
-          </div>
-        ) : null}
-
-        <PacienteDetail paciente={paciente} triajes={triajes} />
-      </div>
+      <PacienteDetail paciente={paciente} triajes={triajes} />
     </AppShell>
   );
 }

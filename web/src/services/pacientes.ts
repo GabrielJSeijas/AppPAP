@@ -27,6 +27,7 @@ export type PacienteApi = {
   sintomas?: string[];
   sintomasDetectados?: string[];
   symptoms?: string[];
+  riesgoSuicida?: boolean;
 };
 
 type PacientesEnvelope =

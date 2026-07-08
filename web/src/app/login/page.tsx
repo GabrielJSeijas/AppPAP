@@ -17,7 +17,7 @@ export default function LoginPage() {
   useEffect(() => {
     const hasSession = document.cookie
       .split("; ")
-      .some((cookie) => cookie.startsWith("app_pap_mock_session="));
+      .some((cookie) => cookie.startsWith("app_pap_session="));
 
     if (hasSession) {
       router.replace("/dashboard");
@@ -144,8 +144,8 @@ export default function LoginPage() {
             </p>
 
             <p className="mt-1 text-sm leading-6 text-blue-800">
-              Este login usa el backend temporal de pruebas. La sesión todavía
-              conserva la cookie mock para no romper las rutas internas.
+              Este login usa el backend temporal de pruebas. 
+              La sesión se conserva para no romper las rutas internas.
             </p>
           </div>
         </section>
