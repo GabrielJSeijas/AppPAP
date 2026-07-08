@@ -22,7 +22,9 @@ import {
   LogOut,
   User,
   Users,
+  MapPin,
 } from "lucide-react";
+import { useCampamento, campamentos } from "@/contexts/CampamentoContext";
 
 const navigation = [
   {
@@ -75,6 +77,7 @@ function getRoleLabel(role: UserRole) {
 export function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
+  const { campamentoActual, setCampamentoActual } = useCampamento();
 
   const [role, setRole] = useState<UserRole>("UNKNOWN");
 
@@ -92,6 +95,7 @@ export function Sidebar() {
   return (
     <aside className="fixed inset-y-0 left-0 z-40 hidden w-72 border-r border-gray-200 bg-white lg:block">
       <div className="flex h-full flex-col">
+        {/* Logo */}
         <div className="flex h-20 items-center gap-3 border-b border-gray-100 px-6">
           <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-600 text-white">
             <Activity className="h-6 w-6" />
@@ -103,6 +107,7 @@ export function Sidebar() {
           </div>
         </div>
 
+        {/* Navegación */}
         <nav className="flex-1 space-y-1 px-4 py-6">
           {visibleNavigation.map((item) => {
             const isActive =
@@ -128,7 +133,9 @@ export function Sidebar() {
           })}
         </nav>
 
+        {/* Selector de Campamento y Logout */}
         <div className="space-y-3 border-t border-gray-100 p-4">
+          {/* Selector de Campamento */}
           <div className="rounded-xl bg-gray-50 p-4">
             <p className="text-sm font-semibold text-gray-900">
               Refugio San José
@@ -138,6 +145,7 @@ export function Sidebar() {
             </p>
           </div>
 
+          {/* Botón de Logout */}
           <button
             type="button"
             onClick={handleLogout}

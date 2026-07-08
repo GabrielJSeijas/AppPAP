@@ -5,6 +5,13 @@ import { useRouter } from "next/navigation";
 import { Lock, Mail, ShieldCheck } from "lucide-react";
 import { login } from "@/services/auth";
 
+// Mock de usuarios según rol
+const mockUsers = [
+  { email: "psicologo@app-pap.org", password: "demo1234", role: "PSICOLOGO", nombre: "Lic. María Pérez" },
+  { email: "supervisor@app-pap.org", password: "demo1234", role: "SUPERVISOR", nombre: "Dr. Carlos Gómez" },
+  { email: "admin@app-pap.org", password: "demo1234", role: "ADMIN", nombre: "Coord. Ana Rodríguez" },
+];
+
 export default function LoginPage() {
   const router = useRouter();
 
@@ -26,7 +33,7 @@ export default function LoginPage() {
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-
+    setError("");
     setIsLoading(true);
     setError("");
 
@@ -62,9 +69,7 @@ export default function LoginPage() {
             <ShieldCheck className="h-8 w-8" />
           </div>
 
-          <h1 className="mt-5 text-3xl font-bold text-gray-900">
-            App PAP
-          </h1>
+          <h1 className="mt-5 text-3xl font-bold text-gray-900">App PAP</h1>
 
           <p className="mt-2 text-sm leading-6 text-gray-500">
             Plataforma de primeros auxilios psicológicos y seguimiento clínico.
@@ -73,10 +78,7 @@ export default function LoginPage() {
 
         <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
           <div>
-            <h2 className="text-xl font-bold text-gray-900">
-              Iniciar sesión
-            </h2>
-
+            <h2 className="text-xl font-bold text-gray-900">Iniciar sesión</h2>
             <p className="mt-1 text-sm text-gray-500">
               Acceso para psicólogos, coordinadores y administradores.
             </p>
@@ -87,10 +89,8 @@ export default function LoginPage() {
               <label className="text-sm font-semibold text-gray-700">
                 Correo electrónico
               </label>
-
               <div className="mt-2 flex items-center gap-3 rounded-xl border border-gray-200 bg-white px-3 py-2.5 focus-within:border-blue-500 focus-within:ring-4 focus-within:ring-blue-50">
                 <Mail className="h-4 w-4 text-gray-400" />
-
                 <input
                   type="email"
                   value={email}
@@ -107,10 +107,8 @@ export default function LoginPage() {
               <label className="text-sm font-semibold text-gray-700">
                 Contraseña
               </label>
-
               <div className="mt-2 flex items-center gap-3 rounded-xl border border-gray-200 bg-white px-3 py-2.5 focus-within:border-blue-500 focus-within:ring-4 focus-within:ring-blue-50">
                 <Lock className="h-4 w-4 text-gray-400" />
-
                 <input
                   type="password"
                   value={password}
