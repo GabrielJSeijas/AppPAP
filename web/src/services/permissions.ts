@@ -77,9 +77,25 @@ export function canManagePsicologos(role: UserRole) {
 }
 
 export function canCreatePaciente(role: UserRole) {
-  return isPsychologist(role);
+  return isAdmin(role) || isPsychologist(role);
 }
 
 export function canApplyTriaje(role: UserRole) {
-  return isPsychologist(role);
+  return isAdmin(role) || isPsychologist(role);
+}
+
+export function canViewPacienteActions(role: UserRole) {
+  return isAdmin(role) || isPsychologist(role);
+}
+
+export function canEditPaciente(role: UserRole) {
+  return isAdmin(role) || isPsychologist(role);
+}
+
+export function canAttendAlertas(role: UserRole) {
+  return isAdmin(role) || isCoordinator(role);
+}
+
+export function canOverrideTriaje(role: UserRole) {
+  return isAdmin(role) || isCoordinator(role);
 }

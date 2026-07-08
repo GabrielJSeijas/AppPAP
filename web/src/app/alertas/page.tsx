@@ -1,10 +1,14 @@
 "use client";
 
-import { useEffect, useState, type ComponentProps } from "react";
+import { useEffect, useState} from "react";
 import Link from "next/link";
 import { AlertTriangle, ShieldAlert } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
-import { mockAlertas, mockTriajes } from "@/lib/mockData";
+import {
+  canAttendAlertas,
+  getCurrentUserRole,
+  type UserRole,
+} from "@/services/permissions";
 import { SemaforoBadge } from "@/components/pacientes/SemaforoBadge";
 import {
   atenderAlerta,
@@ -12,7 +16,7 @@ import {
   type AlertaApi,
 } from "@/services/alertas";
 
-type SemaforoView = ComponentProps<typeof SemaforoBadge>["semaforo"];
+type SemaforoView = "VERDE" | "AMARILLO" | "ROJO";
 
 type AlertaView = {
   id: string;
@@ -141,56 +145,39 @@ function getEstado(raw: AlertaApi): "ACTIVA" | "ATENDIDA" {
   return "ACTIVA";
 }
 
-function normalizeAlerta(raw: AlertaApi, index: number): AlertaView {
-  const fallback =
-    mockAlertas[index % mockAlertas.length] ?? {
-      id: "mock-alerta",
-      pacienteId: null,
-      triajeId: null,
-      paciente: "Paciente no disponible",
-      edad: 0,
-      categoria: "Sin categoría",
-      riesgo: "Riesgo no especificado",
-      psicologo: "No asignado",
-      fecha: new Date().toISOString(),
-    };
-
+function normalizeAlerta(raw: AlertaApi): AlertaView {
   const pacienteObject =
     raw.paciente && typeof raw.paciente === "object" ? raw.paciente : null;
 
-  const triajeFallback = mockTriajes.find(
-    (item) => String(item.id) === String(fallback.triajeId)
-  );
-
   return {
-    id: String(raw.id ?? fallback.id),
-    pacienteId: getPacienteId(raw) ?? asId(fallback.pacienteId),
-    triajeId: getTriajeId(raw) ?? asId(fallback.triajeId),
+    id: String(raw.id ?? crypto.randomUUID()),
+    pacienteId: getPacienteId(raw),
+    triajeId: getTriajeId(raw),
     paciente:
       raw.pacienteNombre ??
-      getNombreFromObject(raw.paciente, fallback.paciente),
-    edad: asNumber(raw.edad ?? pacienteObject?.edad, fallback.edad),
+      getNombreFromObject(raw.paciente, "Paciente no disponible"),
+    edad: asNumber(raw.edad ?? pacienteObject?.edad, 0),
     categoria:
-      raw.categoria ?? pacienteObject?.categoria ?? fallback.categoria,
+      raw.categoria ?? pacienteObject?.categoria ?? "Sin categoría",
     riesgo:
       raw.riesgo ??
       raw.motivo ??
       raw.descripcion ??
       raw.mensaje ??
-      fallback.riesgo,
+      "Riesgo no especificado",
     psicologo:
       raw.psicologoNombre ??
-      getNombreFromObject(raw.psicologo, fallback.psicologo),
+      getNombreFromObject(raw.psicologo, "No asignado"),
     fecha:
       raw.fecha ??
       raw.fechaCreacion ??
       raw.createdAt ??
-      fallback.fecha,
+      new Date().toISOString(),
     semaforo: asSemaforo(
       raw.triaje?.resultadoFinal ??
         raw.triaje?.semaforo ??
         raw.triaje?.resultado,
-      triajeFallback?.resultadoFinal ?? ("ROJO" as SemaforoView)
+      "ROJO"
     ),
     estado: getEstado(raw),
   };
@@ -199,42 +186,42 @@ function normalizeAlerta(raw: AlertaApi, index: number): AlertaView {
 export default function AlertasPage() {
   const [alertas, setAlertas] = useState<AlertaView[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [usingFallback, setUsingFallback] = useState(false);
   const [atendiendoId, setAtendiendoId] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [role, setRole] = useState<UserRole>("UNKNOWN");
 
   useEffect(() => {
     let isMounted = true;
+    setRole(getCurrentUserRole());
 
     async function loadAlertas() {
+      setError("");
+
       try {
         const alertasApi = await getAlertas();
 
         if (!isMounted) return;
 
         const alertasNormalizadas = alertasApi
-          .map((alerta, index) => normalizeAlerta(alerta, index))
+          .map((alerta) => normalizeAlerta(alerta))
           .sort(
             (a, b) =>
               new Date(b.fecha).getTime() - new Date(a.fecha).getTime()
           );
 
         setAlertas(alertasNormalizadas);
-        setUsingFallback(false);
       } catch (error) {
         console.error("Error cargando alertas:", error);
 
         if (!isMounted) return;
 
-        const fallbackAlertas = [...mockAlertas]
-          .map((alerta, index) => normalizeAlerta(alerta, index))
-          .sort(
-            (a, b) =>
-              new Date(b.fecha).getTime() - new Date(a.fecha).getTime()
-          );
+        const message =
+          error instanceof Error
+            ? error.message
+            : "No se pudieron cargar las alertas.";
 
-        setAlertas(fallbackAlertas);
-        setUsingFallback(true);
+        setError(message);
+        setAlertas([]);
       } finally {
         if (isMounted) {
           setIsLoading(false);
@@ -277,6 +264,8 @@ export default function AlertasPage() {
     (alerta) => alerta.estado === "ATENDIDA"
   );
 
+  const puedeAtenderAlertas = canAttendAlertas(role);
+
   return (
     <AppShell>
       <div className="space-y-6">
@@ -296,12 +285,6 @@ export default function AlertasPage() {
             </div>
           </div>
         </div>
-
-        {usingFallback ? (
-          <div className="rounded-xl border border-yellow-200 bg-yellow-50 px-4 py-3 text-sm font-medium text-yellow-800">
-            Mostrando información de respaldo mock.
-          </div>
-        ) : null}
 
         {error ? (
           <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
@@ -416,16 +399,18 @@ export default function AlertasPage() {
                       </Link>
                     ) : null}
 
-                    <button
-                      type="button"
-                      disabled={atendiendoId === alerta.id}
-                      onClick={() => handleAtender(alerta.id)}
-                      className="rounded-xl border border-green-200 bg-green-50 px-4 py-2.5 text-sm font-semibold text-green-700 transition hover:bg-green-100 disabled:cursor-not-allowed disabled:opacity-60"
-                    >
-                      {atendiendoId === alerta.id
-                        ? "Marcando..."
-                        : "Marcar atendida"}
-                    </button>
+                    {puedeAtenderAlertas ? (
+                      <button
+                        type="button"
+                        disabled={atendiendoId === alerta.id}
+                        onClick={() => handleAtender(alerta.id)}
+                        className="rounded-xl border border-green-200 bg-green-50 px-4 py-2.5 text-sm font-semibold text-green-700 transition hover:bg-green-100 disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        {atendiendoId === alerta.id
+                          ? "Marcando..."
+                          : "Marcar atendida"}
+                      </button>
+                    ) : null}
                   </div>
                 </article>
               ))}

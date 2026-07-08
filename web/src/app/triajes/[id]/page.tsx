@@ -110,6 +110,55 @@ function getPacienteId(raw: TriajeApi) {
   return null;
 }
 
+function formatPreguntaKey(key: string) {
+  const formatted = key
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .replace(/_/g, " ")
+    .trim();
+
+  return formatted.charAt(0).toUpperCase() + formatted.slice(1);
+}
+
+function formatRespuestaValue(value: unknown): string {
+  if (value === null || value === undefined || value === "") {
+    return "No registrado";
+  }
+
+  if (typeof value === "boolean") {
+    return value ? "Sí" : "No";
+  }
+
+  if (typeof value === "number") {
+    return String(value);
+  }
+
+  if (typeof value === "string") {
+    return value;
+  }
+
+  if (Array.isArray(value)) {
+    if (value.length === 0) {
+      return "Sin datos";
+    }
+
+    return value.map((item) => formatRespuestaValue(item)).join(", ");
+  }
+
+  if (typeof value === "object") {
+    const entries = Object.entries(value as Record<string, unknown>);
+
+    if (entries.length === 0) {
+      return "Sin datos";
+    }
+
+    return entries
+      .map(([key, item]) => `${formatPreguntaKey(key)}: ${formatRespuestaValue(item)}`)
+      .join("\n");
+  }
+
+  return String(value);
+}
+
 function normalizeRespuestas(value: unknown): RespuestaView[] {
   if (!value) {
     return [];
@@ -129,9 +178,9 @@ function normalizeRespuestas(value: unknown): RespuestaView[] {
           pregunta?: string;
           question?: string;
           label?: string;
-          respuesta?: string;
-          answer?: string;
-          value?: string | number | boolean;
+          respuesta?: unknown;
+          answer?: unknown;
+          value?: unknown;
         };
 
         return {
@@ -140,18 +189,18 @@ function normalizeRespuestas(value: unknown): RespuestaView[] {
             objectItem.question ??
             objectItem.label ??
             `Respuesta ${index + 1}`,
-          respuesta: String(
+          respuesta: formatRespuestaValue(
             objectItem.respuesta ??
               objectItem.answer ??
               objectItem.value ??
-              "No registrado"
+              item
           ),
         };
       }
 
       return {
         pregunta: `Respuesta ${index + 1}`,
-        respuesta: String(item),
+        respuesta: formatRespuestaValue(item),
       };
     });
   }
@@ -159,8 +208,8 @@ function normalizeRespuestas(value: unknown): RespuestaView[] {
   if (typeof value === "object") {
     return Object.entries(value as Record<string, unknown>).map(
       ([key, item]) => ({
-        pregunta: key,
-        respuesta: String(item ?? "No registrado"),
+        pregunta: formatPreguntaKey(key),
+        respuesta: formatRespuestaValue(item),
       })
     );
   }
@@ -542,7 +591,7 @@ export default function TriajeDetailPage() {
                   <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
                     {respuesta.pregunta}
                   </p>
-                  <p className="mt-1 text-sm font-medium text-gray-800">
+                  <p className="mt-1 whitespace-pre-line text-sm font-medium leading-6 text-gray-800">
                     {respuesta.respuesta}
                   </p>
                 </div>
