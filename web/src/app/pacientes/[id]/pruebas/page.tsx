@@ -8,11 +8,16 @@ import {
   FileText,
   ImagePlus,
   Upload,
+  X,
 } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { getPacienteById, type PacienteApi } from "@/services/pacientes";
 import {
   getPruebasByPacienteId,
+  getPresignedUploadUrl,
+  uploadFileToR2,
+  confirmPrueba,
+  getPruebaDownloadUrl,
   type PruebaApi,
 } from "@/services/pruebas";
 
@@ -136,6 +141,7 @@ export default function PruebasPacientePage() {
   const [pruebas, setPruebas] = useState<PruebaView[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
+  const [showUploadModal, setShowUploadModal] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
@@ -257,9 +263,8 @@ export default function PruebasPacientePage() {
 
             <button
               type="button"
-              disabled
-              className="inline-flex cursor-not-allowed items-center justify-center gap-2 rounded-xl bg-gray-100 px-4 py-2.5 text-sm font-semibold text-gray-400"
-              title="Pendiente conectar flujo de subida"
+              onClick={() => setShowUploadModal(true)}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
             >
               <Upload className="h-4 w-4" />
               Registrar prueba
@@ -318,100 +323,280 @@ export default function PruebasPacientePage() {
               </p>
 
               <p className="mt-1 text-sm text-gray-500">
-                Cuando se registren pruebas reales en el backend, aparecerán
-                aquí.
+                Usa el botón "Registrar prueba" para subir archivos.
               </p>
             </div>
           ) : (
             <div className="divide-y divide-gray-100">
               {pruebas.map((prueba) => (
-                <article
-                  key={prueba.id}
-                  className="flex flex-col gap-4 px-6 py-5 transition hover:bg-gray-50 lg:flex-row lg:items-start lg:justify-between"
-                >
-                  <div className="flex gap-4">
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
-                      <FileText className="h-5 w-5" />
-                    </div>
-
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="font-bold text-gray-900">
-                          {prueba.titulo}
-                        </h3>
-
-                        <span
-                          className={[
-                            "rounded-full px-2.5 py-1 text-xs font-bold",
-                            getEstadoClass(prueba.estado),
-                          ].join(" ")}
-                        >
-                          {prueba.estado}
-                        </span>
-
-                        <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">
-                          {prueba.tipo}
-                        </span>
-                      </div>
-
-                      <p className="mt-1 text-sm text-gray-500">
-                        {formatDate(prueba.fecha)} · {prueba.evaluador}
-                      </p>
-
-                      {prueba.descripcion ? (
-                        <p className="mt-2 text-sm leading-6 text-gray-700">
-                          {prueba.descripcion}
-                        </p>
-                      ) : null}
-
-                      {prueba.archivoNombre ? (
-                        <p className="mt-2 text-sm font-medium text-gray-600">
-                          Archivo: {prueba.archivoNombre}
-                        </p>
-                      ) : null}
-
-                      {prueba.observaciones ? (
-                        <p className="mt-3 rounded-xl bg-gray-50 px-4 py-3 text-sm leading-6 text-gray-700">
-                          {prueba.observaciones}
-                        </p>
-                      ) : null}
-                    </div>
-                  </div>
-
-                  <div className="flex gap-3 lg:justify-end">
-                    {prueba.downloadUrl ? (
-                      <a
-                        href={prueba.downloadUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 shadow-sm transition hover:bg-gray-50"
-                      >
-                        Ver archivo
-                      </a>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled
-                        className="rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm font-semibold text-gray-400"
-                      >
-                        Sin archivo
-                      </button>
-                    )}
-
-                    <button
-                      type="button"
-                      disabled
-                      className="rounded-xl bg-gray-100 px-4 py-2.5 text-sm font-semibold text-gray-400"
-                    >
-                      Revisar
-                    </button>
-                  </div>
-                </article>
+                <PruebaItem key={prueba.id} prueba={prueba} />
               ))}
             </div>
           )}
         </section>
       </div>
+
+      {showUploadModal && paciente && (
+        <UploadModal
+          pacienteId={paciente.id}
+          onClose={() => setShowUploadModal(false)}
+          onSuccess={() => {
+            setShowUploadModal(false);
+            // Recargar pruebas
+            window.location.reload();
+          }}
+        />
+      )}
     </AppShell>
+  );
+}
+
+function PruebaItem({ prueba }: { prueba: PruebaView }) {
+  const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
+  const [loadingDownload, setLoadingDownload] = useState(false);
+
+  const handleDownload = async () => {
+    if (downloadUrl) {
+      window.open(downloadUrl, "_blank");
+      return;
+    }
+
+    setLoadingDownload(true);
+    try {
+      const url = await getPruebaDownloadUrl(prueba.id);
+      setDownloadUrl(url);
+      window.open(url, "_blank");
+    } catch (error) {
+      console.error("Error obteniendo URL de descarga:", error);
+      alert("Error al obtener el archivo");
+    } finally {
+      setLoadingDownload(false);
+    }
+  };
+
+  return (
+    <article className="flex flex-col gap-4 px-6 py-5 transition hover:bg-gray-50 lg:flex-row lg:items-start lg:justify-between">
+      <div className="flex gap-4">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+          <FileText className="h-5 w-5" />
+        </div>
+
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="font-bold text-gray-900">
+              {prueba.titulo}
+            </h3>
+
+            <span
+              className={[
+                "rounded-full px-2.5 py-1 text-xs font-bold",
+                getEstadoClass(prueba.estado),
+              ].join(" ")}
+            >
+              {prueba.estado}
+            </span>
+
+            <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700">
+              {prueba.tipo}
+            </span>
+          </div>
+
+          <p className="mt-1 text-sm text-gray-500">
+            {formatDate(prueba.fecha)} · {prueba.evaluador}
+          </p>
+
+          {prueba.descripcion ? (
+            <p className="mt-2 text-sm leading-6 text-gray-700">
+              {prueba.descripcion}
+            </p>
+          ) : null}
+
+          {prueba.archivoNombre ? (
+            <p className="mt-2 text-sm font-medium text-gray-600">
+              Archivo: {prueba.archivoNombre}
+            </p>
+          ) : null}
+
+          {prueba.observaciones ? (
+            <p className="mt-3 rounded-xl bg-gray-50 px-4 py-3 text-sm leading-6 text-gray-700">
+              {prueba.observaciones}
+            </p>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="flex gap-3 lg:justify-end">
+        <button
+          type="button"
+          onClick={handleDownload}
+          disabled={loadingDownload}
+          className="rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 shadow-sm transition hover:bg-gray-50 disabled:opacity-50"
+        >
+          {loadingDownload ? "Cargando..." : "Ver archivo"}
+        </button>
+
+        <button
+          type="button"
+          disabled
+          className="rounded-xl bg-gray-100 px-4 py-2.5 text-sm font-semibold text-gray-400"
+        >
+          Revisar
+        </button>
+      </div>
+    </article>
+  );
+}
+
+function UploadModal({
+  pacienteId,
+  onClose,
+  onSuccess,
+}: {
+  pacienteId: string;
+  onClose: () => void;
+  onSuccess: () => void;
+}) {
+  const [file, setFile] = useState<File | null>(null);
+  const [titulo, setTitulo] = useState("");
+  const [tipo, setTipo] = useState("PRUEBA_PROYECTIVA");
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState("");
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    if (!file) {
+      setError("Selecciona un archivo");
+      return;
+    }
+
+    if (!titulo.trim()) {
+      setError("Ingresa un título");
+      return;
+    }
+
+    setUploading(true);
+    setError("");
+
+    try {
+      // 1. Obtener URL de subida presigned
+      const { uploadUrl, storageKey } = await getPresignedUploadUrl(
+        pacienteId,
+        file.name,
+        file.type
+      );
+
+      // 2. Subir archivo a R2
+      await uploadFileToR2(uploadUrl, file);
+
+      // 3. Confirmar prueba en backend
+      await confirmPrueba(pacienteId, {
+        titulo: titulo.trim(),
+        tipo,
+        storageKey,
+        mimeType: file.type,
+        sizeBytes: file.size,
+      });
+
+      onSuccess();
+    } catch (err) {
+      console.error("Error subiendo archivo:", err);
+      setError(
+        err instanceof Error ? err.message : "Error al subir el archivo"
+      );
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+      <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+        <div className="flex items-center justify-between border-b border-gray-100 pb-4">
+          <h2 className="text-xl font-bold text-gray-900">
+            Registrar prueba
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg p-2 hover:bg-gray-100"
+          >
+            <X className="h-5 w-5 text-gray-500" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+          <div>
+            <label className="text-sm font-semibold text-gray-700">
+              Título
+            </label>
+            <input
+              type="text"
+              value={titulo}
+              onChange={(e) => setTitulo(e.target.value)}
+              required
+              className="mt-2 w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-50"
+              placeholder="Ej: Test de Rorschach"
+            />
+          </div>
+
+          <div>
+            <label className="text-sm font-semibold text-gray-700">
+              Tipo
+            </label>
+            <select
+              value={tipo}
+              onChange={(e) => setTipo(e.target.value)}
+              className="mt-2 w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-50"
+            >
+              <option value="PRUEBA_PROYECTIVA">Prueba Proyectiva</option>
+              <option value="TEST_PSIROMETRICO">Test Psicométrico</option>
+              <option value="ENTREVISTA">Entrevista</option>
+              <option value="OBSERVACION">Observación</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="text-sm font-semibold text-gray-700">
+              Archivo
+            </label>
+            <input
+              type="file"
+              onChange={(e) => setFile(e.target.files?.[0] || null)}
+              required
+              className="mt-2 w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-50"
+            />
+            {file && (
+              <p className="mt-1 text-xs text-gray-500">
+                {file.name} ({(file.size / 1024 / 1024).toFixed(2)} MB)
+              </p>
+            )}
+          </div>
+
+          {error && (
+            <div className="rounded-xl border border-red-200 bg-red-50 p-3">
+              <p className="text-sm text-red-700">{error}</p>
+            </div>
+          )}
+
+          <div className="flex gap-3 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex-1 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              disabled={uploading}
+              className="flex-1 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+            >
+              {uploading ? "Subiendo..." : "Subir"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
   );
 }
