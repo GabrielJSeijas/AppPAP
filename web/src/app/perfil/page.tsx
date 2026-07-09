@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import {
   Activity,
   BadgeCheck,
@@ -258,13 +259,13 @@ export default function PerfilPage() {
             </div>
 
             <div className="flex flex-col gap-3 sm:flex-row lg:justify-end">
-              <button
-                type="button"
-                disabled
-                className="rounded-xl bg-gray-100 px-4 py-2.5 text-sm font-semibold text-gray-400"
+              {/* BOTÓN EDITAR PERFIL ACTIVADO */}
+              <Link
+                href="/perfil/editar"
+                className="inline-flex items-center justify-center rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
               >
                 Editar perfil
-              </button>
+              </Link>
 
               <button
                 type="button"
