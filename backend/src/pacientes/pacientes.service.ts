@@ -102,6 +102,13 @@ export class PacientesService {
         );
       }
       where.psicologoId = currentUser.psicologo.id;
+    } else if (currentUser.role === Role.SUPERVISOR) {
+      if (!currentUser.psicologo?.campamentoId) {
+        throw new ForbiddenException(
+          'Tu perfil no tiene un campamento asignado',
+        );
+      }
+      where.campamentoId = currentUser.psicologo.campamentoId;
     }
 
     if (query.search) {
@@ -183,15 +190,18 @@ export class PacientesService {
   }
 
   private ensureCanAccess(
-    paciente: { psicologoId: string },
+    paciente: { psicologoId: string; campamentoId: string },
     currentUser: AuthenticatedUser,
   ) {
-    const isOwnPaciente = currentUser.psicologo?.id === paciente.psicologoId;
-    const isStaff =
-      currentUser.role === Role.ADMIN || currentUser.role === Role.SUPERVISOR;
-
-    if (!isOwnPaciente && !isStaff) {
-      throw new ForbiddenException('No tienes permiso para ver este paciente');
+    if (currentUser.psicologo?.id === paciente.psicologoId) return;
+    if (currentUser.role === Role.ADMIN) return;
+    if (
+      currentUser.role === Role.SUPERVISOR &&
+      paciente.campamentoId === currentUser.psicologo?.campamentoId
+    ) {
+      return;
     }
+
+    throw new ForbiddenException('No tienes permiso para ver este paciente');
   }
 }

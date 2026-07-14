@@ -1,8 +1,8 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
-  InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma, Role } from '@prisma/client';
@@ -35,11 +35,16 @@ export class PsicologosService {
   constructor(private readonly prisma: PrismaService) {}
 
   async create(dto: CreatePsicologoDto) {
-    const campamento = await this.prisma.campamento.findFirst();
-    if (!campamento) {
-      throw new InternalServerErrorException(
-        'No hay ningún campamento configurado en el sistema. Contactá al equipo técnico.',
+    const role = dto.role ?? Role.PSICOLOGO;
+
+    if (!dto.campamentoId && role !== Role.ADMIN) {
+      throw new BadRequestException(
+        'Debes asignar un campamento para este rol',
       );
+    }
+
+    if (dto.campamentoId) {
+      await this.ensureCampamentoExists(dto.campamentoId);
     }
 
     if (dto.supervisorId) {
@@ -57,7 +62,9 @@ export class PsicologosService {
           cedula: dto.cedula,
           especializacion: dto.especializacion,
           comision: dto.comision,
-          campamento: { connect: { id: campamento.id } },
+          ...(dto.campamentoId && {
+            campamento: { connect: { id: dto.campamentoId } },
+          }),
           ...(dto.supervisorId && {
             supervisor: { connect: { id: dto.supervisorId } },
           }),
@@ -65,7 +72,7 @@ export class PsicologosService {
             create: {
               email: dto.email,
               passwordHash,
-              role: dto.role ?? Role.PSICOLOGO,
+              role,
             },
           },
         },
@@ -76,14 +83,26 @@ export class PsicologosService {
     }
   }
 
-  findAll() {
+  findAll(currentUser: AuthenticatedUser) {
+    const where: Prisma.PsicologoWhereInput = {};
+
+    if (currentUser.role === Role.SUPERVISOR) {
+      if (!currentUser.psicologo?.campamentoId) {
+        throw new ForbiddenException(
+          'Tu perfil no tiene un campamento asignado',
+        );
+      }
+      where.campamentoId = currentUser.psicologo.campamentoId;
+    }
+
     return this.prisma.psicologo.findMany({
+      where,
       select: psicologoSelect,
       orderBy: { nombre: 'asc' },
     });
   }
 
-  async findOne(id: string) {
+  async findOne(id: string, currentUser: AuthenticatedUser) {
     const psicologo = await this.prisma.psicologo.findUnique({
       where: { id },
       select: psicologoSelect,
@@ -93,6 +112,8 @@ export class PsicologosService {
       throw new NotFoundException('Psicólogo no encontrado');
     }
 
+    this.ensureCanView(psicologo, currentUser);
+
     return psicologo;
   }
 
@@ -101,16 +122,24 @@ export class PsicologosService {
     dto: UpdatePsicologoDto,
     currentUser: AuthenticatedUser,
   ) {
-    const isOwnProfile = currentUser.psicologo?.id === id;
-    const isAdmin = currentUser.role === Role.ADMIN;
-
-    if (!isOwnProfile && !isAdmin) {
-      throw new ForbiddenException('Solo podés editar tu propio perfil');
-    }
-
-    const existing = await this.prisma.psicologo.findUnique({ where: { id } });
+    const existing = await this.prisma.psicologo.findUnique({
+      where: { id },
+      include: { user: { select: { role: true } } },
+    });
     if (!existing) {
       throw new NotFoundException('Psicólogo no encontrado');
+    }
+
+    const isOwnProfile = currentUser.psicologo?.id === id;
+    const isAdmin = currentUser.role === Role.ADMIN;
+    const isSupervisorDeSuEquipo =
+      currentUser.role === Role.SUPERVISOR &&
+      existing.user.role === Role.PSICOLOGO &&
+      existing.campamentoId !== null &&
+      existing.campamentoId === currentUser.psicologo?.campamentoId;
+
+    if (!isOwnProfile && !isAdmin && !isSupervisorDeSuEquipo) {
+      throw new ForbiddenException('No tenés permiso para editar este perfil');
     }
 
     if (dto.supervisorId) {
@@ -153,6 +182,38 @@ export class PsicologosService {
       where: { id },
       select: psicologoSelect,
     });
+  }
+
+  private ensureCanView(
+    target: { id: string; campamentoId: string | null },
+    currentUser: AuthenticatedUser,
+  ) {
+    if (currentUser.role === Role.ADMIN) return;
+
+    if (currentUser.role === Role.SUPERVISOR) {
+      if (
+        target.campamentoId &&
+        target.campamentoId === currentUser.psicologo?.campamentoId
+      ) {
+        return;
+      }
+      throw new ForbiddenException(
+        'No tenés permiso para ver este psicólogo',
+      );
+    }
+
+    if (currentUser.psicologo?.id === target.id) return;
+
+    throw new ForbiddenException('No tenés permiso para ver este psicólogo');
+  }
+
+  private async ensureCampamentoExists(campamentoId: string) {
+    const campamento = await this.prisma.campamento.findUnique({
+      where: { id: campamentoId },
+    });
+    if (!campamento) {
+      throw new NotFoundException('El campamento indicado no existe');
+    }
   }
 
   private async ensureSupervisorExists(supervisorId: string) {

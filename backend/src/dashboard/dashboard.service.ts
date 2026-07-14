@@ -59,19 +59,34 @@ export class DashboardService {
   async getDashboard(query: QueryDashboardDto, currentUser: AuthenticatedUser) {
     const { desde, hasta } = this.resolveRango(query);
     const psicologoId = this.resolvePsicologoId(currentUser);
+    const campamentoId = this.resolveCampamentoId(query, currentUser);
+
+    const pacienteWhere: Prisma.PacienteWhereInput = {
+      ...(psicologoId ? { psicologoId } : {}),
+      ...(campamentoId ? { campamentoId } : {}),
+    };
 
     const [campamento, psicologosActivos, pacientes, triajesEnRango] =
       await Promise.all([
-        this.prisma.campamento.findFirst(),
-        this.prisma.psicologo.count({ where: { user: { isActive: true } } }),
+        campamentoId
+          ? this.prisma.campamento.findUnique({ where: { id: campamentoId } })
+          : Promise.resolve(null),
+        this.prisma.psicologo.count({
+          where: {
+            user: { isActive: true },
+            ...(campamentoId ? { campamentoId } : {}),
+          },
+        }),
         this.prisma.paciente.findMany({
-          where: psicologoId ? { psicologoId } : undefined,
+          where: pacienteWhere,
           select: pacienteStatsSelect,
         }),
         this.prisma.triaje.findMany({
           where: {
             fecha: { gte: desde, lte: hasta },
-            ...(psicologoId ? { paciente: { psicologoId } } : {}),
+            ...(Object.keys(pacienteWhere).length > 0
+              ? { paciente: pacienteWhere }
+              : {}),
           },
           select: triajeRangoSelect,
         }),
@@ -99,6 +114,27 @@ export class DashboardService {
     }
 
     return currentUser.psicologo.id;
+  }
+
+  private resolveCampamentoId(
+    query: QueryDashboardDto,
+    currentUser: AuthenticatedUser,
+  ) {
+    if (currentUser.role === Role.SUPERVISOR) {
+      if (!currentUser.psicologo?.campamentoId) {
+        throw new ForbiddenException(
+          'Tu perfil no tiene un campamento asignado',
+        );
+      }
+      return currentUser.psicologo.campamentoId;
+    }
+
+    if (currentUser.role === Role.ADMIN) {
+      return query.campamentoId ?? null;
+    }
+
+    // PSICOLOGO ya queda acotado por psicologoId.
+    return null;
   }
 
   private resolveRango(query: QueryDashboardDto) {

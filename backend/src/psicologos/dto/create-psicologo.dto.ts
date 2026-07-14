@@ -56,4 +56,12 @@ export class CreatePsicologoDto {
   @IsOptional()
   @IsEnum(Role)
   role?: Role;
+
+  @ApiPropertyOptional({
+    description:
+      'ID del campamento al que pertenece. Requerido si el rol es PSICOLOGO o SUPERVISOR.',
+  })
+  @IsOptional()
+  @IsUUID()
+  campamentoId?: string;
 }

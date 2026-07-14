@@ -6,7 +6,11 @@
 
 **Auth:** JWT Bearer en header `Authorization: Bearer <token>`. Login devuelve `accessToken` (15 min) y `refreshToken` (7 días). Endpoint de refresh: `POST /auth/refresh`.
 
-**Roles:** `PSICOLOGO` · `SUPERVISOR` · `ADMIN` (coordinador de campamento).
+**Roles y alcance por campamento (multi-campamento):**
+- `ADMIN`: ve y edita TODO — todos los campamentos, todos los psicólogos, todos los pacientes. Es el único rol que puede crear campamentos, crear/ascender psicólogos y cambiar roles.
+- `SUPERVISOR`: acotado a su propio campamento. Ve los psicólogos y pacientes de su campamento; solo puede editar psicólogos (rol PSICOLOGO) de su mismo campamento.
+- `PSICOLOGO`: solo ve/crea/edita sus propios pacientes. No puede listar otros psicólogos ni pacientes ajenos.
+- Todos los roles pueden ver `/dashboard`, acotado a su alcance de arriba.
 
 ---
 
@@ -15,17 +19,18 @@
 | # | Pantalla | Ruta sugerida | Quién la usa |
 |---|----------|---------------|--------------|
 | 1 | Login | `/login` | Todos |
-| 2 | Lista de pacientes (con búsqueda, filtro por categoría/status/semáforo) | `/pacientes` | Psicólogo (los suyos), Admin/Supervisor (todos los del campamento) |
+| 2 | Lista de pacientes (con búsqueda, filtro por categoría/status/semáforo) | `/pacientes` | Psicólogo (los suyos), Supervisor (los de su campamento), Admin (todos) |
 | 3 | Historia del caso — crear paciente (formulario único) | `/pacientes/nuevo` | Psicólogo |
 | 4 | Ficha del paciente (datos + historial de triajes + badge semáforo) | `/pacientes/[id]` | Psicólogo, Supervisor |
 | 5 | Aplicar cuestionario de triaje A (Adultos) | `/pacientes/[id]/triaje/adultos` | Psicólogo |
 | 6 | Aplicar cuestionario de triaje B (NNA) | `/pacientes/[id]/triaje/nna` | Psicólogo |
 | 7 | Resultado del triaje (semáforo grande + acciones recomendadas) | `/triajes/[id]` | Psicólogo |
-| 8 | Dashboard del campamento | `/dashboard` | Admin, Supervisor |
+| 8 | Dashboard (global para Admin, del propio campamento para Supervisor/Psicólogo) | `/dashboard` | Todos |
 | 9 | Bandeja de alertas (casos ROJOS) | `/alertas` | Admin, Supervisor |
-| 10 | Gestión de psicólogos del campamento (registrar voluntarios) | `/admin/psicologos` | Admin |
+| 10 | Gestión de psicólogos (registrar voluntarios, con selector de campamento) | `/admin/psicologos` | Admin |
 | 11 | Pruebas proyectivas del paciente (subir/ver PDF y fotos) | `/pacientes/[id]/pruebas` | Terapeuta responsable y su supervisor (baja prioridad) |
 | 12 | Perfil propio del psicólogo | `/perfil` | Todos |
+| 13 | Gestión de campamentos (listar + crear campamento nuevo) | `/admin/campamentos` | Admin |
 
 **Nota de UX importante:** el backend en Render free se "duerme". Al cargar la app, hacer un `GET /health` y si tarda, mostrar pantalla "Iniciando servidor, espera unos segundos...".
 
@@ -40,19 +45,45 @@
 | POST | `/auth/refresh` | `{ refreshToken }` | `{ accessToken }` |
 | GET | `/auth/me` | — | usuario actual con perfil |
 
-### Psicólogos (ADMIN registra a los voluntarios de su campamento)
+### Campamentos (ADMIN)
 | Método | Ruta | Notas |
 |---|---|---|
-| POST | `/psicologos` | ADMIN. Body: `{ email, password, nombre, titulo, numeroPsicologo, cedula, especializacion, comision, supervisorId? }` |
-| GET | `/psicologos` | ADMIN/SUPERVISOR. Lista del campamento |
-| GET | `/psicologos/:id` | perfil |
-| PATCH | `/psicologos/:id` | editar perfil propio o ADMIN |
+| POST | `/campamentos` | ADMIN. Body: `{ nombre, sector? }`. `409` si el nombre ya existe |
+| GET | `/campamentos` | ADMIN. Lista todos, con `{ id, nombre, sector, createdAt, psicologosCount, pacientesCount }` |
+
+**Uso en el front:** el selector de campamento del formulario "Nuevo psicólogo" (pantalla #10) y de la pantalla de campamentos (#13) se llenan con este `GET /campamentos`.
+
+### Psicólogos (ADMIN registra y asigna a los voluntarios)
+| Método | Ruta | Notas |
+|---|---|---|
+| POST | `/psicologos` | ADMIN. Body: `{ email, password, nombre, titulo, numeroPsicologo, cedula, especializacion, comision, role?, supervisorId?, campamentoId? }`. **`campamentoId` es obligatorio si `role` es `PSICOLOGO` o `SUPERVISOR`** (400 si falta); opcional si `role` es `ADMIN` (rol global, sin campamento). `role` por defecto es `PSICOLOGO` |
+| GET | `/psicologos` | ADMIN (todos) / SUPERVISOR (solo los de su campamento) |
+| GET | `/psicologos/:id` | ADMIN (cualquiera), SUPERVISOR (solo de su campamento), PSICOLOGO (solo su propio perfil) — `403` fuera de esos casos |
+| PATCH | `/psicologos/:id` | Editar perfil propio, o ADMIN (cualquiera), o SUPERVISOR editando un PSICOLOGO de su mismo campamento. No permite cambiar `campamentoId` ni `role` desde acá |
+| PATCH | `/psicologos/:id/role` | ADMIN. Body: `{ role }`. Cambia el rol de un usuario (ascender a Supervisor/Admin). Un ADMIN no puede cambiar su propio rol (`403`) |
+
+**Forma exacta de un objeto Psicólogo (así responden `POST/GET/PATCH /psicologos`) — no hay variantes, siempre es esta:**
+```json
+{
+  "id": "uuid",
+  "nombre": "Ana Pérez",
+  "titulo": "Lic. en Psicología",
+  "numeroPsicologo": "PSI-12345",
+  "cedula": "V-12345678",
+  "especializacion": "Trauma infantil",
+  "comision": "Área de salud mental",
+  "campamentoId": "uuid | null",
+  "supervisorId": "uuid | null",
+  "user": { "id": "uuid", "email": "ana@apppap.org", "role": "PSICOLOGO", "isActive": true }
+}
+```
+El correo y el rol vienen **siempre** anidados dentro de `user` (no hay `usuario`, ni `cuenta`, ni versión "plana" en la raíz).
 
 ### Pacientes (historia del caso — se llena una sola vez)
 | Método | Ruta | Notas |
 |---|---|---|
 | POST | `/pacientes` | Body: `{ nombre, edad, sexo, sectorVivienda, categoria, motivoConsulta, status, necesidades?, sintomas[], riesgoSuicida }`. `campamentoId` y `psicologoId` los infiere el backend del token |
-| GET | `/pacientes?search=&categoria=&status=&semaforo=&page=` | paginado. Psicólogo ve solo los suyos; ADMIN/SUPERVISOR todo el campamento |
+| GET | `/pacientes?search=&categoria=&status=&semaforo=&page=` | paginado. Psicólogo ve solo los suyos; SUPERVISOR ve los de su campamento; ADMIN ve todos |
 | GET | `/pacientes/:id` | incluye último triaje y su semáforo |
 | PATCH | `/pacientes/:id` | actualizar status, necesidades, síntomas |
 
@@ -104,10 +135,12 @@
 
 **UI del cuestionario:** los ítems de riesgo suicida (8-9 / N7) deben mostrarse en un paso separado con advertencia visual de que se administran cara a cara. Si i9 = Sí, mostrar las 3 preguntas de rama (plan/intención/preparación).
 
-### Dashboard (ADMIN / SUPERVISOR)
+### Dashboard (todos los roles, acotado a su alcance)
 | Método | Ruta | Respuesta |
 |---|---|---|
-| GET | `/dashboard?desde=&hasta=` | ver abajo |
+| GET | `/dashboard?desde=&hasta=&campamentoId=` | ver abajo. `campamentoId` solo aplica si quien consulta es ADMIN (para ver un campamento puntual en vez del agregado de todos); SUPERVISOR y PSICOLOGO lo ignoran, quedan acotados a su propio alcance |
+
+Si es ADMIN sin `campamentoId`, `"campamento"` viene `null` (es la vista agregada de todos los campamentos). Si es SUPERVISOR, o ADMIN con `campamentoId`, viene el nombre de ese campamento.
 
 ```json
 {

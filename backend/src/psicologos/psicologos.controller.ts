@@ -31,13 +31,16 @@ export class PsicologosController {
 
   @Roles(Role.ADMIN, Role.SUPERVISOR)
   @Get()
-  findAll() {
-    return this.psicologosService.findAll();
+  findAll(@CurrentUser() user: AuthenticatedUser) {
+    return this.psicologosService.findAll(user);
   }
 
   @Get(':id')
-  findOne(@Param('id', ParseUUIDPipe) id: string) {
-    return this.psicologosService.findOne(id);
+  findOne(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.psicologosService.findOne(id, user);
   }
 
   @Patch(':id')

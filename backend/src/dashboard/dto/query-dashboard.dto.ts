@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsISO8601, IsOptional } from 'class-validator';
+import { IsISO8601, IsOptional, IsUUID } from 'class-validator';
 
 export class QueryDashboardDto {
   @ApiPropertyOptional({
@@ -17,4 +17,12 @@ export class QueryDashboardDto {
   @IsOptional()
   @IsISO8601()
   hasta?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'ID del campamento a consultar. Solo aplica para ADMIN (por defecto ve todos los campamentos); SUPERVISOR y PSICOLOGO quedan acotados a su propio alcance sin importar este valor.',
+  })
+  @IsOptional()
+  @IsUUID()
+  campamentoId?: string;
 }
