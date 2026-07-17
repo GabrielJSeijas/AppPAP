@@ -16,7 +16,7 @@ export type PsicologoApi = {
   numeroPsicologo?: string;
   cedula?: string;
   especializacion?: string;
-  comision?: string;
+  campamentoId?: string; // <-- CAMBIADO
 
   telefono?: string;
   casosAsignados?: number;
@@ -27,13 +27,13 @@ export type PsicologoApi = {
   updatedAt?: string;
 
   usuario?: {
-  id?: string | number;
-  nombre?: string;
-  name?: string;
-  email?: string;
-  rol?: string;
-  role?: string;
-};
+    id?: string | number;
+    nombre?: string;
+    name?: string;
+    email?: string;
+    rol?: string;
+    role?: string;
+  };
 
   user?: {
     id?: string | number;
@@ -66,7 +66,7 @@ export type CreatePsicologoRequest = {
   numeroPsicologo: string;
   cedula: string;
   especializacion: string;
-  comision: string;
+  campamentoId: string; // <-- CAMBIADO
   role?: RolUsuario;
 };
 
