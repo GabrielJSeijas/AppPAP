@@ -12,6 +12,7 @@ import {
   type UpdatePsicologoRequest,
   type RolUsuario,
 } from "@/services/psicologos";
+import { getCampamentos } from "@/services/campamentos";
 
 type Campamento = {
   id: string;
@@ -32,6 +33,7 @@ type PsicologoFormValues = {
   numeroPsicologo: string;
   cedula: string;
   especializacion: string;
+  comision: string;
   campamentoId: string; // <-- CAMBIADO
   role: RolUsuario;
 };
@@ -50,6 +52,7 @@ const emptyForm: PsicologoFormValues = {
   numeroPsicologo: "",
   cedula: "",
   especializacion: "",
+  comision: "",
   campamentoId: "",
   role: "PSICOLOGO",
 };
@@ -94,12 +97,8 @@ export function PsicologoForm({
 
     async function fetchCampamentos() {
       try {
-        const response = await fetch("/api/campamentos");
-        if (response.ok) {
-          const data = await response.json();
-          const lista = Array.isArray(data) ? data : data.data || [];
-          setCampamentos(lista);
-        }
+        const lista = await getCampamentos();
+        setCampamentos(lista);
       } catch (err) {
         console.error("Error cargando campamentos:", err);
       } finally {
@@ -136,6 +135,7 @@ export function PsicologoForm({
       numeroPsicologo: form.numeroPsicologo.trim(),
       cedula: form.cedula.trim(),
       especializacion: form.especializacion.trim(),
+      comision: form.comision.trim(),
       campamentoId: form.campamentoId, // <-- CAMBIADO
       role: form.role,
     } as unknown as CreatePsicologoRequest;
@@ -151,6 +151,7 @@ export function PsicologoForm({
       "numeroPsicologo",
       "cedula",
       "especializacion",
+      "comision",
       "campamentoId", // <-- CAMBIADO
     ];
 
@@ -350,7 +351,17 @@ export function PsicologoForm({
             />
           </FormField>
 
-          {/* CAMPO CAMPAMENTO (Reemplaza a Comisión / área) */}
+          <FormField label="Comisión / área" required>
+            <input
+              type="text"
+              value={form.comision}
+              onChange={(event) => updateField("comision", event.target.value)}
+              className="form-input"
+              placeholder="Área de salud mental"
+              required
+            />
+          </FormField>
+
           <FormField label="Campamento asignado" required>
             {loadingCamps ? (
               <div className="form-input bg-gray-100 animate-pulse flex items-center text-gray-500">

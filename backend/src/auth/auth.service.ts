@@ -28,6 +28,12 @@ export class AuthService {
       throw new UnauthorizedException('Credenciales inválidas');
     }
 
+    const lastLoginAt = new Date();
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: { lastLoginAt },
+    });
+
     const payload: JwtPayload = {
       sub: user.id,
       email: user.email,
@@ -47,6 +53,7 @@ export class AuthService {
         email: user.email,
         role: user.role,
         psicologo: user.psicologo,
+        lastLoginAt,
       },
     };
   }

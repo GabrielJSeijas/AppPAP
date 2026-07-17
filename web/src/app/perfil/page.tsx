@@ -31,10 +31,14 @@ type StoredUser = {
   comision?: string;
   casosAsignados?: number;
   casosRojos?: number;
-  ultimoAcceso?: string;
+  lastLoginAt?: string | null;
 };
 
-function formatDate(value: string) {
+function formatDate(value: string | null | undefined) {
+  if (!value) {
+    return "No disponible";
+  }
+
   const date = new Date(value);
 
   if (Number.isNaN(date.getTime())) {
@@ -185,7 +189,7 @@ export default function PerfilPage() {
       cedula: storedUser.cedula ?? "No disponible",
       especializacion: storedUser.especializacion ?? "No disponible",
       comision: storedUser.comision ?? "No disponible",
-      ultimoAcceso: storedUser.ultimoAcceso ?? new Date().toISOString(),
+      ultimoAcceso: storedUser.lastLoginAt ?? null,
     };
   }, [storedUser]);
 

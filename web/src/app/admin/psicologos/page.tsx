@@ -6,7 +6,8 @@ import { Plus, UsersRound } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { getPsicologos, type PsicologoApi } from "@/services/psicologos";
 
-function formatDate(value: string) {
+function formatDate(value: string | null | undefined) {
+  if (!value) return "No disponible";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "No disponible";
   return new Intl.DateTimeFormat("es-VE", {
@@ -46,7 +47,7 @@ function normalizePsicologo(raw: PsicologoApi) {
     campamentoId: raw.campamentoId ?? "No asignado", // <-- CAMBIADO AQUÍ
     casosAsignados: asNumber(raw.casosAsignados, 0),
     casosRojos: asNumber(raw.casosRojos, 0),
-    ultimoAcceso: raw.ultimoAcceso ?? raw.createdAt ?? new Date().toISOString(),
+    ultimoAcceso: raw.user?.lastLoginAt ?? null,
   };
 }
 

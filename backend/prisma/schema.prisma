@@ -84,6 +84,7 @@ model User {
   role         Role       @default(PSICOLOGO)
   isActive     Boolean    @default(true)
   createdAt    DateTime   @default(now())
+  lastLoginAt  DateTime?
 
   psicologo    Psicologo?
   auditLogs    AuditLog[]

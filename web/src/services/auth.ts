@@ -70,6 +70,7 @@ export type CurrentUserResponse = {
   cedula?: string;
   especializacion?: string;
   comision?: string;
+  lastLoginAt?: string | null;
 };
 
 export async function getCurrentUser() {

@@ -26,7 +26,13 @@ const psicologoSelect = {
   campamentoId: true,
   supervisorId: true,
   user: {
-    select: { id: true, email: true, role: true, isActive: true },
+    select: {
+      id: true,
+      email: true,
+      role: true,
+      isActive: true,
+      lastLoginAt: true,
+    },
   },
 } satisfies Prisma.PsicologoSelect;
 

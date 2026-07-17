@@ -74,10 +74,10 @@
   "comision": "Área de salud mental",
   "campamentoId": "uuid | null",
   "supervisorId": "uuid | null",
-  "user": { "id": "uuid", "email": "ana@apppap.org", "role": "PSICOLOGO", "isActive": true }
+  "user": { "id": "uuid", "email": "ana@apppap.org", "role": "PSICOLOGO", "isActive": true, "lastLoginAt": "2026-07-17T15:30:00.000Z | null" }
 }
 ```
-El correo y el rol vienen **siempre** anidados dentro de `user` (no hay `usuario`, ni `cuenta`, ni versión "plana" en la raíz).
+El correo y el rol vienen **siempre** anidados dentro de `user` (no hay `usuario`, ni `cuenta`, ni versión "plana" en la raíz). `user.lastLoginAt` es la fecha del último login exitoso de esa cuenta (`null` si nunca inició sesión); se actualiza automáticamente en `POST /auth/login`. `GET /auth/me` también devuelve `lastLoginAt` (plano, junto a `id`/`email`/`role`/`psicologo`).
 
 ### Pacientes (historia del caso — se llena una sola vez)
 | Método | Ruta | Notas |

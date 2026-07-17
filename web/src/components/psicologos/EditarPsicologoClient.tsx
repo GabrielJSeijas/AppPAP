@@ -19,6 +19,7 @@ type FormInitialValues = {
   numeroPsicologo: string;
   cedula: string;
   especializacion: string;
+  comision: string;
   campamentoId: string; // <-- CAMBIADO: de 'comision' a 'campamentoId'
   role: RolUsuario;
 };
@@ -76,6 +77,7 @@ function toFormInitialValues(raw: PsicologoApi): FormInitialValues {
     numeroPsicologo: raw.numeroPsicologo ?? "",
     cedula: raw.cedula ?? "",
     especializacion: raw.especializacion ?? "",
+    comision: raw.comision ?? "",
     campamentoId: raw.campamentoId ?? "", // <-- CAMBIADO: de 'comision' a 'campamentoId'
     role: getRole(raw),
   };

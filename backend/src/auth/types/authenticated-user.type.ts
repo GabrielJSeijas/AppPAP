@@ -5,4 +5,5 @@ export interface AuthenticatedUser {
   email: string;
   role: Role;
   psicologo: Psicologo | null;
+  lastLoginAt: Date | null;
 }
