@@ -45,7 +45,7 @@ const navigation = [
     icon: AlertTriangle,
     canView: canViewAlertas,
   },
-    {
+  {
     name: "Triajes",
     href: "/triajes",
     icon: FileText,
@@ -56,6 +56,12 @@ const navigation = [
     href: "/admin/psicologos",
     icon: HeartPulse,
     canView: canViewPsicologos,
+  },
+  {
+    name: "Campamentos",
+    href: "/admin/campamentos",
+    icon: MapPin,
+    canView: (role: UserRole) => role === "ADMIN", // <-- AGREGADO: Solo visible para ADMIN
   },
   {
     name: "Perfil",
