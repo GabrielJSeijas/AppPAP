@@ -5,6 +5,11 @@ import Link from "next/link";
 import { Plus, UsersRound } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { getPsicologos, type PsicologoApi } from "@/services/psicologos";
+import { 
+  getCurrentUserRole, 
+  canCreatePsicologo,
+  canEditPsicologo 
+} from "@/services/permissions";
 
 function formatDate(value: string) {
   const date = new Date(value);
@@ -43,7 +48,7 @@ function normalizePsicologo(raw: PsicologoApi) {
     numeroPsicologo: raw.numeroPsicologo ?? "No disponible",
     cedula: raw.cedula ?? "No disponible",
     especializacion: raw.especializacion ?? "No disponible",
-    campamentoId: raw.campamentoId ?? "No asignado", // <-- CAMBIADO AQUÍ
+    campamentoId: raw.campamentoId ?? null, // <-- CAMBIO DEL SELECTOR
     casosAsignados: asNumber(raw.casosAsignados, 0),
     casosRojos: asNumber(raw.casosRojos, 0),
     ultimoAcceso: raw.ultimoAcceso ?? raw.createdAt ?? new Date().toISOString(),
@@ -54,6 +59,9 @@ export default function PsicologosPage() {
   const [psicologos, setPsicologos] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
+
+  const userRole = getCurrentUserRole();
+  const canCreate = canCreatePsicologo(userRole); // <-- CAMBIO DE PERMISOS
 
   useEffect(() => {
     async function loadData() {
@@ -107,13 +115,15 @@ export default function PsicologosPage() {
             </div>
           </div>
 
-          <Link
-            href="/admin/psicologos/nuevo"
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
-          >
-            <Plus className="h-4 w-4" />
-            Nuevo psicólogo
-          </Link>
+          {canCreate && ( // <-- CAMBIO DE PERMISOS
+            <Link
+              href="/admin/psicologos/nuevo"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
+            >
+              <Plus className="h-4 w-4" />
+              Nuevo psicólogo
+            </Link>
+          )}
         </div>
 
         <section className="rounded-2xl border border-gray-200 bg-white shadow-sm">
@@ -141,46 +151,55 @@ export default function PsicologosPage() {
                     <th className="px-6 py-4 font-semibold">Estado</th>
                     <th className="px-6 py-4 font-semibold">Casos</th>
                     <th className="px-6 py-4 font-semibold">Rojos</th>
-                    <th className="px-6 py-4 font-semibold">Campamento</th> {/* <-- CAMBIADO */}
+                    <th className="px-6 py-4 font-semibold">Campamento</th>
                     <th className="px-6 py-4 text-right font-semibold">Acción</th>
                   </tr>
                 </thead>
 
                 <tbody className="divide-y divide-gray-100">
-                  {psicologos.map((psicologo) => (
-                    <tr key={psicologo.id} className="hover:bg-gray-50">
-                      <td className="px-6 py-4">
-                        <p className="font-semibold text-gray-900">{psicologo.nombre}</p>
-                        <p className="mt-1 text-xs text-gray-400">ID: {psicologo.id}</p>
-                      </td>
-                      <td className="px-6 py-4 text-gray-700">{psicologo.email}</td>
-                      <td className="px-6 py-4">
-                        <span className={["rounded-full px-2.5 py-1 text-xs font-bold", getRolClass(psicologo.rol)].join(" ")}>
-                          {psicologo.rol}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4">
-                        <span className={["rounded-full px-2.5 py-1 text-xs font-bold", getEstadoClass(psicologo.estado)].join(" ")}>
-                          {psicologo.estado}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 font-semibold text-gray-900">{psicologo.casosAsignados}</td>
-                      <td className="px-6 py-4">
-                        <span className={psicologo.casosRojos > 0 ? "font-bold text-red-700" : "font-semibold text-gray-500"}>
-                          {psicologo.casosRojos}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 text-gray-700">{psicologo.campamentoId}</td> {/* <-- CAMBIADO */}
-                      <td className="px-6 py-4 text-right">
-                        <Link
-                          href={`/admin/psicologos/${psicologo.id}/editar`}
-                          className="font-semibold text-blue-600 hover:text-blue-700"
-                        >
-                          Editar
-                        </Link>
-                      </td>
-                    </tr>
-                  ))}
+                  {psicologos.map((psicologo) => {
+                    // <-- CAMBIO DE PERMISOS: Verifica si puede editar según su rol y campamento
+                    const canEdit = canEditPsicologo(userRole, psicologo.campamentoId);
+                    
+                    return (
+                      <tr key={psicologo.id} className="hover:bg-gray-50">
+                        <td className="px-6 py-4">
+                          <p className="font-semibold text-gray-900">{psicologo.nombre}</p>
+                          <p className="mt-1 text-xs text-gray-400">ID: {psicologo.id}</p>
+                        </td>
+                        <td className="px-6 py-4 text-gray-700">{psicologo.email}</td>
+                        <td className="px-6 py-4">
+                          <span className={["rounded-full px-2.5 py-1 text-xs font-bold", getRolClass(psicologo.rol)].join(" ")}>
+                            {psicologo.rol}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4">
+                          <span className={["rounded-full px-2.5 py-1 text-xs font-bold", getEstadoClass(psicologo.estado)].join(" ")}>
+                            {psicologo.estado}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4 font-semibold text-gray-900">{psicologo.casosAsignados}</td>
+                        <td className="px-6 py-4">
+                          <span className={psicologo.casosRojos > 0 ? "font-bold text-red-700" : "font-semibold text-gray-500"}>
+                            {psicologo.casosRojos}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4 text-gray-700">{psicologo.campamentoId || "No asignado"}</td>
+                        <td className="px-6 py-4 text-right">
+                          {canEdit ? (
+                            <Link
+                              href={`/admin/psicologos/${psicologo.id}/editar`}
+                              className="font-semibold text-blue-600 hover:text-blue-700"
+                            >
+                              Editar
+                            </Link>
+                          ) : (
+                            <span className="text-xs text-gray-400">Sin permisos</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

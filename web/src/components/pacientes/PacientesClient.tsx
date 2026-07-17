@@ -8,6 +8,7 @@ import type { PacientesFiltersState } from "./PacientesFilters";
 import { PacientesTable } from "./PacientesTable";
 import type { Paciente } from "@/types/pacientes";
 import { getPacientes, type PacienteApi } from "@/services/pacientes";
+import { getCurrentUserRole, canCreatePaciente } from "@/services/permissions";
 
 const initialFilters: PacientesFiltersState = {
   search: "",
@@ -95,6 +96,9 @@ export function PacientesClient() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const userRole = getCurrentUserRole();
+  const canCreate = canCreatePaciente(userRole);
+
   useEffect(() => {
     let isMounted = true;
 
@@ -175,13 +179,15 @@ export function PacientesClient() {
           </p>
         </div>
 
-        <Link
-          href="/pacientes/nuevo"
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
-        >
-          <Plus className="h-4 w-4" />
-          Nuevo paciente
-        </Link>
+        {canCreate && (
+          <Link
+            href="/pacientes/nuevo"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
+          >
+            <Plus className="h-4 w-4" />
+            Nuevo paciente
+          </Link>
+        )}
       </header>
 
       {error ? (
