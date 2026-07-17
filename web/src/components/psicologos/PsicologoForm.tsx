@@ -12,6 +12,7 @@ import {
   type UpdatePsicologoRequest,
   type RolUsuario,
 } from "@/services/psicologos";
+import { getCurrentUserRole, isAdmin } from "@/services/permissions";
 
 type Campamento = {
   id: string;
@@ -32,7 +33,7 @@ type PsicologoFormValues = {
   numeroPsicologo: string;
   cedula: string;
   especializacion: string;
-  campamentoId: string; // <-- CAMBIADO
+  campamentoId: string;
   role: RolUsuario;
 };
 
@@ -70,6 +71,8 @@ export function PsicologoForm({
   initialValues,
 }: PsicologoFormProps) {
   const router = useRouter();
+  const userRole = getCurrentUserRole();
+  const isUserAdmin = isAdmin(userRole);
 
   const [form, setForm] = useState<PsicologoFormValues>(() =>
     normalizeInitialValues(initialValues)
@@ -136,7 +139,7 @@ export function PsicologoForm({
       numeroPsicologo: form.numeroPsicologo.trim(),
       cedula: form.cedula.trim(),
       especializacion: form.especializacion.trim(),
-      campamentoId: form.campamentoId, // <-- CAMBIADO
+      campamentoId: form.campamentoId,
       role: form.role,
     } as unknown as CreatePsicologoRequest;
   }
@@ -151,7 +154,7 @@ export function PsicologoForm({
       "numeroPsicologo",
       "cedula",
       "especializacion",
-      "campamentoId", // <-- CAMBIADO
+      "campamentoId",
     ];
 
     fields.forEach((field) => {
@@ -189,7 +192,8 @@ export function PsicologoForm({
           await updatePsicologo(psicologoId, payload);
         }
 
-        if (form.role !== baseline.role) {
+        // SOLO ADMIN puede cambiar el rol
+        if (isUserAdmin && form.role !== baseline.role) {
           await changePsicologoRole(psicologoId, form.role);
         }
       } else {
@@ -286,20 +290,28 @@ export function PsicologoForm({
             />
           </FormField>
 
+          {/* CAMPO ROL: Solo editable por ADMIN */}
           <FormField label="Rol" required>
-            <select
-              value={form.role}
-              onChange={(event) =>
-                updateRole(event.target.value as RolUsuario)
-              }
-              className="form-input"
-            >
-              {ROLES.map((rol) => (
-                <option key={rol.value} value={rol.value}>
-                  {rol.label}
-                </option>
-              ))}
-            </select>
+            {isUserAdmin ? (
+              <select
+                value={form.role}
+                onChange={(event) =>
+                  updateRole(event.target.value as RolUsuario)
+                }
+                className="form-input"
+              >
+                {ROLES.map((rol) => (
+                  <option key={rol.value} value={rol.value}>
+                    {rol.label}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <div className="form-input bg-gray-50 text-gray-500 cursor-not-allowed flex items-center">
+                {ROLES.find((r) => r.value === form.role)?.label || form.role}
+                <span className="ml-2 text-xs text-gray-400">(Solo administradores pueden cambiar el rol)</span>
+              </div>
+            )}
           </FormField>
 
           <FormField label="Título profesional" required>
@@ -350,7 +362,6 @@ export function PsicologoForm({
             />
           </FormField>
 
-          {/* CAMPO CAMPAMENTO (Reemplaza a Comisión / área) */}
           <FormField label="Campamento asignado" required>
             {loadingCamps ? (
               <div className="form-input bg-gray-100 animate-pulse flex items-center text-gray-500">
