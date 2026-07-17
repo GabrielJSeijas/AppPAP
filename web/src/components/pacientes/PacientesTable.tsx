@@ -1,12 +1,17 @@
 import Link from "next/link";
 import type { Paciente } from "@/types/pacientes";
 import { SemaforoBadge } from "./SemaforoBadge";
+import { getCurrentUserRole, canEditPaciente } from "@/services/permissions";
+
+type PacienteConPsicologo = Paciente & { psicologoId?: string };
 
 type PacientesTableProps = {
-  pacientes: Paciente[];
+  pacientes: PacienteConPsicologo[];
 };
 
 export function PacientesTable({ pacientes }: PacientesTableProps) {
+  const userRole = getCurrentUserRole();
+
   if (pacientes.length === 0) {
     return (
       <section className="rounded-2xl border border-gray-200 bg-white p-10 text-center shadow-sm">
@@ -39,60 +44,74 @@ export function PacientesTable({ pacientes }: PacientesTableProps) {
           </thead>
 
           <tbody className="divide-y divide-gray-100">
-            {pacientes.map((paciente) => (
-              <tr key={String(paciente.id)} className="hover:bg-gray-50">
-                <td className="px-5 py-4">
-                  <div className="font-medium text-gray-900">
-                    {paciente.nombre}
-                  </div>
-                  <div className="mt-1 text-xs text-gray-500">
-                    {paciente.sectorVivienda}
-                  </div>
-                </td>
+            {pacientes.map((paciente) => {
+              // Verificamos si el usuario tiene permiso para editar este paciente específico
+              const canEdit = canEditPaciente(userRole, paciente.psicologoId);
 
-                <td className="px-5 py-4 text-gray-600">{paciente.edad}</td>
+              return (
+                <tr key={String(paciente.id)} className="hover:bg-gray-50">
+                  <td className="px-5 py-4">
+                    <div className="font-medium text-gray-900">
+                      {paciente.nombre}
+                    </div>
+                    <div className="mt-1 text-xs text-gray-500">
+                      {paciente.sectorVivienda}
+                    </div>
+                  </td>
 
-                <td className="px-5 py-4 text-gray-600">{paciente.sexo}</td>
+                  <td className="px-5 py-4 text-gray-600">{paciente.edad}</td>
+                  <td className="px-5 py-4 text-gray-600">{paciente.sexo}</td>
 
-                <td className="px-5 py-4">
-                  <span className="inline-flex rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-700">
-                    {paciente.categoria}
-                  </span>
-                </td>
+                  <td className="px-5 py-4">
+                    <span className="inline-flex rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-700">
+                      {paciente.categoria}
+                    </span>
+                  </td>
 
-                <td className="px-5 py-4 text-gray-600">{paciente.status}</td>
+                  <td className="px-5 py-4 text-gray-600">{paciente.status}</td>
 
-                <td className="px-5 py-4">
-                  <div className="flex flex-wrap gap-1.5">
-                    {paciente.sintomas.map((sintoma) => (
-                      <span
-                        key={sintoma}
-                        className="inline-flex rounded-full bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700"
+                  <td className="px-5 py-4">
+                    <div className="flex flex-wrap gap-1.5">
+                      {paciente.sintomas.map((sintoma) => (
+                        <span
+                          key={sintoma}
+                          className="inline-flex rounded-full bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700"
+                        >
+                          {sintoma}
+                        </span>
+                      ))}
+                    </div>
+                  </td>
+
+                  <td className="px-5 py-4">
+                    <SemaforoBadge semaforo={paciente.semaforo} />
+                  </td>
+
+                  <td className="max-w-xs px-5 py-4 text-gray-600">
+                    <p className="line-clamp-2">{paciente.motivoConsulta}</p>
+                  </td>
+
+                  <td className="px-5 py-4 text-right">
+                    <div className="flex items-center justify-end gap-3">
+                      {canEdit && (
+                        <Link
+                          href={`/pacientes/${paciente.id}/editar`}
+                          className="font-semibold text-green-600 hover:text-green-700"
+                        >
+                          Editar
+                        </Link>
+                      )}
+                      <Link
+                        href={`/pacientes/${paciente.id}`}
+                        className="font-semibold text-blue-600 hover:text-blue-700"
                       >
-                        {sintoma}
-                      </span>
-                    ))}
-                  </div>
-                </td>
-
-                <td className="px-5 py-4">
-                  <SemaforoBadge semaforo={paciente.semaforo} />
-                </td>
-
-                <td className="max-w-xs px-5 py-4 text-gray-600">
-                  <p className="line-clamp-2">{paciente.motivoConsulta}</p>
-                </td>
-
-                <td className="px-5 py-4 text-right">
-                  <Link
-                    href={`/pacientes/${paciente.id}`}
-                    className="font-semibold text-blue-600 hover:text-blue-700"
-                  >
-                    Ver ficha
-                  </Link>
-                </td>
-              </tr>
-            ))}
+                        Ver ficha
+                      </Link>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

@@ -17,15 +17,11 @@ const initialFilters: PacientesFiltersState = {
   semaforo: "",
 };
 
-type PacienteView = Paciente;
+type PacienteView = Paciente & { psicologoId?: string };
 
 function asNumber(value: unknown, fallback: number) {
   const parsed = Number(value);
-
-  if (Number.isFinite(parsed)) {
-    return parsed;
-  }
-
+  if (Number.isFinite(parsed)) return parsed;
   return fallback;
 }
 
@@ -33,7 +29,6 @@ function asTypedString<T>(value: unknown, fallback: T) {
   if (typeof value === "string" && value.trim().length > 0) {
     return value as T;
   }
-
   return fallback;
 }
 
@@ -41,7 +36,6 @@ function asOptionalTypedString<T>(value: unknown) {
   if (typeof value === "string" && value.trim().length > 0) {
     return value as T;
   }
-
   return undefined;
 }
 
@@ -51,7 +45,6 @@ function asStringArray(value: unknown, fallback: string[]) {
       .filter((item) => typeof item === "string" && item.trim().length > 0)
       .map((item) => item.trim());
   }
-
   return fallback;
 }
 
@@ -60,33 +53,15 @@ function normalizePaciente(raw: PacienteApi, index: number): PacienteView {
     id: String(raw.id ?? `paciente-${index}`),
     nombre: raw.nombre ?? raw.name ?? "Paciente sin nombre",
     edad: asNumber(raw.edad, 0),
-    sexo: asTypedString<PacienteView["sexo"]>(
-      raw.sexo ?? raw.genero,
-      "NO_ESPECIFICA" as PacienteView["sexo"]
-    ),
-    categoria: asTypedString<PacienteView["categoria"]>(
-      raw.categoria,
-      "ADULTO" as PacienteView["categoria"]
-    ),
-    status: asTypedString<PacienteView["status"]>(
-      raw.status ?? raw.estado,
-      "PAP" as PacienteView["status"]
-    ),
-    semaforo: asOptionalTypedString<PacienteView["semaforo"]>(
-      raw.semaforo ?? raw.prioridad
-    ),
-    motivoConsulta:
-      raw.motivoConsulta ?? raw.motivo ?? "No registrado",
-    sectorVivienda:
-      raw.sectorVivienda ??
-      raw.ubicacion ??
-      raw.campamento ??
-      "No registrado",
-    sintomas: asStringArray(
-      raw.sintomas ?? raw.sintomasDetectados ?? raw.symptoms,
-      []
-    ),
-    riesgoSuicida: Boolean(raw.riesgoSuicida)
+    sexo: asTypedString<PacienteView["sexo"]>(raw.sexo ?? raw.genero, "NO_ESPECIFICA" as PacienteView["sexo"]),
+    categoria: asTypedString<PacienteView["categoria"]>(raw.categoria, "ADULTO" as PacienteView["categoria"]),
+    status: asTypedString<PacienteView["status"]>(raw.status ?? raw.estado, "PAP" as PacienteView["status"]),
+    semaforo: asOptionalTypedString<PacienteView["semaforo"]>(raw.semaforo ?? raw.prioridad),
+    motivoConsulta: raw.motivoConsulta ?? raw.motivo ?? "No registrado",
+    sectorVivienda: raw.sectorVivienda ?? raw.ubicacion ?? raw.campamento ?? "No registrado",
+    sintomas: asStringArray(raw.sintomas ?? raw.sintomasDetectados ?? raw.symptoms, []),
+    riesgoSuicida: Boolean(raw.riesgoSuicida),
+    psicologoId: raw.psicologoId ?? raw.terapeutaId ?? raw.psicologo?.id ?? undefined, // <-- AGREGADO
   };
 }
 
@@ -104,10 +79,8 @@ export function PacientesClient() {
 
     async function loadPacientes() {
       setError("");
-
       try {
         const pacientesApi = await getPacientes();
-
         if (!isMounted) return;
 
         const pacientesNormalizados = pacientesApi.map((paciente, index) =>
@@ -117,55 +90,28 @@ export function PacientesClient() {
         setPacientes(pacientesNormalizados);
       } catch (error) {
         console.error("Error cargando pacientes:", error);
-
         if (!isMounted) return;
 
-        const message =
-          error instanceof Error
-            ? error.message
-            : "No se pudieron cargar los pacientes.";
-
+        const message = error instanceof Error ? error.message : "No se pudieron cargar los pacientes.";
         setError(message);
         setPacientes([]);
       } finally {
-        if (isMounted) {
-          setIsLoading(false);
-        }
+        if (isMounted) setIsLoading(false);
       }
     }
 
     loadPacientes();
-
-    return () => {
-      isMounted = false;
-    };
+    return () => { isMounted = false; };
   }, []);
 
   const pacientesFiltrados = useMemo(() => {
     const search = filters.search.trim().toLowerCase();
-
     return pacientes.filter((paciente) => {
-      const matchesSearch =
-        search.length === 0 ||
-        paciente.nombre.toLowerCase().includes(search) ||
-        paciente.motivoConsulta.toLowerCase().includes(search) ||
-        paciente.sectorVivienda.toLowerCase().includes(search);
-
-      const matchesCategoria =
-        !filters.categoria || paciente.categoria === filters.categoria;
-
-      const matchesStatus =
-        !filters.status || paciente.status === filters.status;
-
-      const matchesSemaforo =
-        !filters.semaforo || paciente.semaforo === filters.semaforo;
-
-      return (
-        matchesSearch &&
-        matchesCategoria &&
-        matchesStatus &&
-        matchesSemaforo
-      );
+      const matchesSearch = search.length === 0 || paciente.nombre.toLowerCase().includes(search) || paciente.motivoConsulta.toLowerCase().includes(search) || paciente.sectorVivienda.toLowerCase().includes(search);
+      const matchesCategoria = !filters.categoria || paciente.categoria === filters.categoria;
+      const matchesStatus = !filters.status || paciente.status === filters.status;
+      const matchesSemaforo = !filters.semaforo || paciente.semaforo === filters.semaforo;
+      return matchesSearch && matchesCategoria && matchesStatus && matchesSemaforo;
     });
   }, [filters, pacientes]);
 
@@ -204,15 +150,7 @@ export function PacientesClient() {
             "Cargando pacientes..."
           ) : (
             <>
-              Mostrando{" "}
-              <span className="font-semibold text-gray-900">
-                {pacientesFiltrados.length}
-              </span>{" "}
-              de{" "}
-              <span className="font-semibold text-gray-900">
-                {pacientes.length}
-              </span>{" "}
-              pacientes
+              Mostrando <span className="font-semibold text-gray-900">{pacientesFiltrados.length}</span> de <span className="font-semibold text-gray-900">{pacientes.length}</span> pacientes
             </>
           )}
         </p>
@@ -229,9 +167,7 @@ export function PacientesClient() {
       {!isLoading && pacientesFiltrados.length === 0 ? (
         <div className="rounded-2xl border border-gray-200 bg-white p-8 text-center shadow-sm">
           <p className="text-sm text-gray-500">
-            {pacientes.length === 0
-              ? "Todavía no hay pacientes registrados."
-              : "No hay pacientes que coincidan con los filtros."}
+            {pacientes.length === 0 ? "Todavía no hay pacientes registrados." : "No hay pacientes que coincidan con los filtros."}
           </p>
         </div>
       ) : (
