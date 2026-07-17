@@ -13,6 +13,11 @@ import {
   type RolUsuario,
 } from "@/services/psicologos";
 
+type Campamento = {
+  id: string;
+  nombre: string;
+};
+
 const ROLES: Array<{ value: RolUsuario; label: string }> = [
   { value: "PSICOLOGO", label: "Psicólogo" },
   { value: "SUPERVISOR", label: "Supervisor" },
@@ -27,7 +32,7 @@ type PsicologoFormValues = {
   numeroPsicologo: string;
   cedula: string;
   especializacion: string;
-  comision: string;
+  campamentoId: string; // <-- CAMBIADO
   role: RolUsuario;
 };
 
@@ -45,7 +50,7 @@ const emptyForm: PsicologoFormValues = {
   numeroPsicologo: "",
   cedula: "",
   especializacion: "",
-  comision: "",
+  campamentoId: "",
   role: "PSICOLOGO",
 };
 
@@ -74,6 +79,9 @@ export function PsicologoForm({
     normalizeInitialValues(initialValues)
   );
 
+  const [campamentos, setCampamentos] = useState<Campamento[]>([]);
+  const [loadingCamps, setLoadingCamps] = useState(true);
+
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
 
@@ -81,9 +89,25 @@ export function PsicologoForm({
 
   useEffect(() => {
     const normalized = normalizeInitialValues(initialValues);
-
     setForm(normalized);
     setBaseline(normalized);
+
+    async function fetchCampamentos() {
+      try {
+        const response = await fetch("/api/campamentos");
+        if (response.ok) {
+          const data = await response.json();
+          const lista = Array.isArray(data) ? data : data.data || [];
+          setCampamentos(lista);
+        }
+      } catch (err) {
+        console.error("Error cargando campamentos:", err);
+      } finally {
+        setLoadingCamps(false);
+      }
+    }
+
+    fetchCampamentos();
   }, [initialValues]);
 
   function updateField(
@@ -112,9 +136,9 @@ export function PsicologoForm({
       numeroPsicologo: form.numeroPsicologo.trim(),
       cedula: form.cedula.trim(),
       especializacion: form.especializacion.trim(),
-      comision: form.comision.trim(),
+      campamentoId: form.campamentoId, // <-- CAMBIADO
       role: form.role,
-    };
+    } as unknown as CreatePsicologoRequest;
   }
 
   function buildUpdatePayload(): UpdatePsicologoRequest {
@@ -127,7 +151,7 @@ export function PsicologoForm({
       "numeroPsicologo",
       "cedula",
       "especializacion",
-      "comision",
+      "campamentoId", // <-- CAMBIADO
     ];
 
     fields.forEach((field) => {
@@ -135,6 +159,7 @@ export function PsicologoForm({
       const previousValue = baseline[field].trim();
 
       if (currentValue !== previousValue) {
+        // @ts-ignore
         payload[field] = currentValue;
       }
     });
@@ -325,15 +350,27 @@ export function PsicologoForm({
             />
           </FormField>
 
-          <FormField label="Comisión / área" required>
-            <input
-              type="text"
-              value={form.comision}
-              onChange={(event) => updateField("comision", event.target.value)}
-              className="form-input"
-              placeholder="Comisión de atención primaria"
-              required
-            />
+          {/* CAMPO CAMPAMENTO (Reemplaza a Comisión / área) */}
+          <FormField label="Campamento asignado" required>
+            {loadingCamps ? (
+              <div className="form-input bg-gray-100 animate-pulse flex items-center text-gray-500">
+                Cargando campamentos...
+              </div>
+            ) : (
+              <select
+                value={form.campamentoId}
+                onChange={(event) => updateField("campamentoId", event.target.value)}
+                className="form-input"
+                required
+              >
+                <option value="">Selecciona un campamento</option>
+                {campamentos.map((camp) => (
+                  <option key={camp.id} value={camp.id}>
+                    {camp.nombre}
+                  </option>
+                ))}
+              </select>
+            )}
           </FormField>
         </div>
 
@@ -347,7 +384,7 @@ export function PsicologoForm({
 
           <button
             type="submit"
-            disabled={isSubmitting}
+            disabled={isSubmitting || loadingCamps}
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
             <Save className="h-4 w-4" />
