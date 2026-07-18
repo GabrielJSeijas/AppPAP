@@ -1,4 +1,4 @@
-import { getAccessToken } from "./session";
+import { clearSession, getAccessToken, getRefreshToken, saveAccessToken } from "./session";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 
@@ -7,9 +7,52 @@ type ApiFetchOptions = RequestInit & {
   auth?: boolean;
 };
 
+let refreshPromise: Promise<string | null> | null = null;
+
+async function refreshAccessToken(): Promise<string | null> {
+  const refreshToken = getRefreshToken();
+  if (!refreshToken || !API_BASE_URL) return null;
+
+  if (!refreshPromise) {
+    refreshPromise = (async () => {
+      try {
+        const response = await fetch(`${API_BASE_URL}/auth/refresh`, {
+          method: "POST",
+          cache: "no-store",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ refreshToken }),
+        });
+
+        if (!response.ok) return null;
+
+        const data = (await response.json()) as { accessToken?: string };
+        if (!data.accessToken) return null;
+
+        saveAccessToken(data.accessToken);
+        return data.accessToken;
+      } catch {
+        return null;
+      } finally {
+        refreshPromise = null;
+      }
+    })();
+  }
+
+  return refreshPromise;
+}
+
+function logoutAndRedirect() {
+  clearSession();
+
+  if (typeof window !== "undefined") {
+    window.location.href = "/login";
+  }
+}
+
 export async function apiFetch<T>(
   path: string,
-  options: ApiFetchOptions = {}
+  options: ApiFetchOptions = {},
+  isRetry = false
 ): Promise<T> {
   if (!API_BASE_URL) {
     throw new Error("NEXT_PUBLIC_API_URL no está definida");
@@ -30,13 +73,15 @@ export async function apiFetch<T>(
   });
 
   if (auth && response.status === 401 && typeof window !== "undefined") {
-    localStorage.removeItem("app_pap_access_token");
-    localStorage.removeItem("app_pap_user");
+    if (!isRetry) {
+      const newAccessToken = await refreshAccessToken();
 
-    document.cookie =
-      "app_pap_session=; path=/; max-age=0; SameSite=Lax";
+      if (newAccessToken) {
+        return apiFetch<T>(path, options, true);
+      }
+    }
 
-    window.location.href = "/login";
+    logoutAndRedirect();
 
     throw new Error("Sesión expirada");
   }

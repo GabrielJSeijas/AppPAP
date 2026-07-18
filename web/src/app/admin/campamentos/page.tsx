@@ -1,20 +1,31 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Plus, MapPin } from "lucide-react";
+import { Plus, MapPin, Pencil } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
-import { getCampamentos, createCampamento, type CampamentoApi } from "@/services/campamentos";
+import {
+  getCampamentos,
+  createCampamento,
+  updateCampamento,
+  type CampamentoApi,
+} from "@/services/campamentos";
 
 export default function CampamentosPage() {
   const [campamentos, setCampamentos] = useState<CampamentoApi[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
-  
+
   // Estado para el modal de creación
   const [showModal, setShowModal] = useState(false);
   const [nombre, setNombre] = useState("");
   const [sector, setSector] = useState("");
   const [isCreating, setIsCreating] = useState(false);
+
+  // Estado para el modal de edición
+  const [editingCampamento, setEditingCampamento] = useState<CampamentoApi | null>(null);
+  const [editNombre, setEditNombre] = useState("");
+  const [editSector, setEditSector] = useState("");
+  const [isUpdating, setIsUpdating] = useState(false);
 
   useEffect(() => {
     async function loadData() {
@@ -53,6 +64,34 @@ export default function CampamentosPage() {
       alert("No se pudo crear el campamento. Verifica los datos.");
     } finally {
       setIsCreating(false);
+    }
+  }
+
+  function openEditModal(campamento: CampamentoApi) {
+    setEditingCampamento(campamento);
+    setEditNombre(campamento.nombre);
+    setEditSector(campamento.sector ?? "");
+  }
+
+  async function handleUpdate(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingCampamento || !editNombre.trim()) return;
+
+    setIsUpdating(true);
+    try {
+      await updateCampamento(editingCampamento.id, {
+        nombre: editNombre.trim(),
+        sector: editSector.trim() || undefined,
+      });
+
+      const data = await getCampamentos();
+      setCampamentos(data);
+      setEditingCampamento(null);
+    } catch (err) {
+      console.error("Error actualizando campamento:", err);
+      alert("No se pudo actualizar el campamento. Verifica los datos.");
+    } finally {
+      setIsUpdating(false);
     }
   }
 
@@ -114,6 +153,7 @@ export default function CampamentosPage() {
                     <th className="px-6 py-4 font-semibold">Nombre</th>
                     <th className="px-6 py-4 font-semibold">Sector</th>
                     <th className="px-6 py-4 font-semibold">ID</th>
+                    <th className="px-6 py-4 text-right font-semibold">Acción</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
@@ -122,6 +162,15 @@ export default function CampamentosPage() {
                       <td className="px-6 py-4 font-semibold text-gray-900">{camp.nombre}</td>
                       <td className="px-6 py-4 text-gray-700">{camp.sector || "No especificado"}</td>
                       <td className="px-6 py-4 text-xs text-gray-400 font-mono">{camp.id}</td>
+                      <td className="px-6 py-4 text-right">
+                        <button
+                          onClick={() => openEditModal(camp)}
+                          className="inline-flex items-center gap-1 font-semibold text-blue-600 hover:text-blue-700"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                          Editar
+                        </button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -175,6 +224,57 @@ export default function CampamentosPage() {
                   className="flex-1 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
                 >
                   {isCreating ? "Guardando..." : "Crear"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal de Edición */}
+      {editingCampamento && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+            <h2 className="text-xl font-bold text-gray-900 mb-4">Editar campamento</h2>
+
+            <form onSubmit={handleUpdate} className="space-y-4">
+              <div>
+                <label className="text-sm font-semibold text-gray-700">Nombre *</label>
+                <input
+                  type="text"
+                  value={editNombre}
+                  onChange={(e) => setEditNombre(e.target.value)}
+                  required
+                  className="mt-2 w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-50"
+                  placeholder="Ej: Campamento Norte"
+                />
+              </div>
+
+              <div>
+                <label className="text-sm font-semibold text-gray-700">Sector (Opcional)</label>
+                <input
+                  type="text"
+                  value={editSector}
+                  onChange={(e) => setEditSector(e.target.value)}
+                  className="mt-2 w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-50"
+                  placeholder="Ej: Zona A"
+                />
+              </div>
+
+              <div className="flex gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingCampamento(null)}
+                  className="flex-1 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={isUpdating}
+                  className="flex-1 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+                >
+                  {isUpdating ? "Guardando..." : "Guardar cambios"}
                 </button>
               </div>
             </form>

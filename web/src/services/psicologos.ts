@@ -43,6 +43,7 @@ export type PsicologoApi = {
     email?: string;
     rol?: string;
     role?: string;
+    isActive?: boolean;
     lastLoginAt?: string | null;
   };
 

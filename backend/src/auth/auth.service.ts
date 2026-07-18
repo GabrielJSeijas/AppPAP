@@ -1,8 +1,10 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
+import { ResultadoTriaje } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service';
+import type { AuthenticatedUser } from './types/authenticated-user.type';
 import { JwtPayload } from './types/jwt-payload.type';
 
 @Injectable()
@@ -83,6 +85,38 @@ export class AuthService {
     });
 
     return { accessToken };
+  }
+
+  async getProfile(user: AuthenticatedUser) {
+    if (!user.psicologo) {
+      return user;
+    }
+
+    const casosStats = await this.getCasosStats(user.psicologo.id);
+
+    return {
+      ...user,
+      psicologo: { ...user.psicologo, ...casosStats },
+    };
+  }
+
+  private async getCasosStats(psicologoId: string) {
+    const pacientes = await this.prisma.paciente.findMany({
+      where: { psicologoId },
+      select: {
+        triajes: {
+          select: { resultadoFinal: true },
+          orderBy: { fecha: 'desc' },
+          take: 1,
+        },
+      },
+    });
+
+    const casosRojos = pacientes.filter(
+      (p) => p.triajes[0]?.resultadoFinal === ResultadoTriaje.ROJO,
+    ).length;
+
+    return { casosAsignados: pacientes.length, casosRojos };
   }
 
   private signAccessToken(payload: JwtPayload) {

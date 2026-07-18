@@ -37,9 +37,9 @@ function normalizePsicologo(raw: PsicologoApi) {
   return {
     id: String(raw.id ?? ""),
     nombre: raw.nombre ?? raw.name ?? raw.usuario?.nombre ?? raw.usuario?.name ?? "Sin nombre",
-    email: raw.email ?? raw.usuario?.email ?? "Sin email",
-    rol: (raw.rol ?? raw.role ?? raw.usuario?.rol ?? raw.usuario?.role ?? "PSICOLOGO").toUpperCase(),
-    estado: (raw.estado ?? raw.status ?? "ACTIVO").toUpperCase(),
+    email: raw.email ?? raw.user?.email ?? raw.usuario?.email ?? "Sin email",
+    rol: (raw.rol ?? raw.role ?? raw.user?.role ?? raw.usuario?.rol ?? raw.usuario?.role ?? "PSICOLOGO").toUpperCase(),
+    estado: raw.user?.isActive === false ? "INACTIVO" : (raw.estado ?? raw.status ?? "ACTIVO").toUpperCase(),
     titulo: raw.titulo ?? "No disponible",
     numeroPsicologo: raw.numeroPsicologo ?? "No disponible",
     cedula: raw.cedula ?? "No disponible",

@@ -50,6 +50,7 @@
 |---|---|---|
 | POST | `/campamentos` | ADMIN. Body: `{ nombre, sector? }`. `409` si el nombre ya existe |
 | GET | `/campamentos` | ADMIN. Lista todos, con `{ id, nombre, sector, createdAt, psicologosCount, pacientesCount }` |
+| PATCH | `/campamentos/:id` | ADMIN. Body: `{ nombre?, sector? }`. `404` si no existe, `409` si el nuevo nombre ya está en uso |
 
 **Uso en el front:** el selector de campamento del formulario "Nuevo psicólogo" (pantalla #10) y de la pantalla de campamentos (#13) se llenan con este `GET /campamentos`.
 
@@ -74,10 +75,24 @@
   "comision": "Área de salud mental",
   "campamentoId": "uuid | null",
   "supervisorId": "uuid | null",
-  "user": { "id": "uuid", "email": "ana@apppap.org", "role": "PSICOLOGO", "isActive": true, "lastLoginAt": "2026-07-17T15:30:00.000Z | null" }
+  "user": { "id": "uuid", "email": "ana@apppap.org", "role": "PSICOLOGO", "isActive": true, "lastLoginAt": "2026-07-17T15:30:00.000Z | null" },
+  "casosAsignados": 12,
+  "casosRojos": 2
 }
 ```
-El correo y el rol vienen **siempre** anidados dentro de `user` (no hay `usuario`, ni `cuenta`, ni versión "plana" en la raíz). `user.lastLoginAt` es la fecha del último login exitoso de esa cuenta (`null` si nunca inició sesión); se actualiza automáticamente en `POST /auth/login`. `GET /auth/me` también devuelve `lastLoginAt` (plano, junto a `id`/`email`/`role`/`psicologo`).
+El correo y el rol vienen **siempre** anidados dentro de `user` (no hay `usuario`, ni `cuenta`, ni versión "plana" en la raíz). `user.lastLoginAt` es la fecha del último login exitoso de esa cuenta (`null` si nunca inició sesión); se actualiza automáticamente en `POST /auth/login`. `casosAsignados` es el total de pacientes (`Paciente`) con ese `psicologoId`; `casosRojos` cuenta cuántos de esos pacientes tienen su triaje más reciente en `ROJO`. Ambos se calculan en cada `GET /psicologos`, `GET /psicologos/:id` y `GET /auth/me` (no están guardados en la tabla).
+
+**`GET /auth/me` responde distinto** (no es un objeto Psicólogo plano):
+```json
+{
+  "id": "uuid",
+  "email": "ana@apppap.org",
+  "role": "PSICOLOGO",
+  "lastLoginAt": "2026-07-17T15:30:00.000Z | null",
+  "psicologo": { "id": "uuid", "nombre": "Ana Pérez", "titulo": "...", "numeroPsicologo": "...", "cedula": "...", "especializacion": "...", "comision": "...", "campamentoId": "uuid | null", "supervisorId": "uuid | null", "casosAsignados": 12, "casosRojos": 2 } | null
+}
+```
+`psicologo` es `null` cuando el usuario logueado es ADMIN sin perfil de psicólogo asociado.
 
 ### Pacientes (historia del caso — se llena una sola vez)
 | Método | Ruta | Notas |
@@ -140,7 +155,7 @@ El correo y el rol vienen **siempre** anidados dentro de `user` (no hay `usuario
 |---|---|---|
 | GET | `/dashboard?desde=&hasta=&campamentoId=` | ver abajo. `campamentoId` solo aplica si quien consulta es ADMIN (para ver un campamento puntual en vez del agregado de todos); SUPERVISOR y PSICOLOGO lo ignoran, quedan acotados a su propio alcance |
 
-Si es ADMIN sin `campamentoId`, `"campamento"` viene `null` (es la vista agregada de todos los campamentos). Si es SUPERVISOR, o ADMIN con `campamentoId`, viene el nombre de ese campamento.
+Si es ADMIN sin `campamentoId`, `"campamento"` viene `null` (es la vista agregada de todos los campamentos). Si es SUPERVISOR, PSICOLOGO, o ADMIN con `campamentoId`, viene el nombre de ese campamento (PSICOLOGO usa el campamento de su propio perfil).
 
 ```json
 {
@@ -153,9 +168,12 @@ Si es ADMIN sin `campamentoId`, `"campamento"` viene `null` (es la vista agregad
   "motivosConsulta": [{ "motivo": "...", "count": 12 }, ...],
   "sintomasFrecuentes": [{ "sintoma": "ANSIEDAD", "count": 70 }, ...],
   "riesgoSuicida": { "adultos": 5, "nna": 2 },
-  "semaforo": { "VERDE": 100, "AMARILLO": 45, "ROJO": 11 }
+  "semaforo": { "VERDE": 100, "AMARILLO": 45, "ROJO": 11 },
+  "atencionesDiarias": [{ "fecha": "2026-07-12", "ninos": 1, "adolescentes": 0, "adultos": 3, "personal": 0 }, ...],
+  "alertas": [{ "id": "uuid", "paciente": "Juan Pérez", "edad": 34, "categoria": "ADULTO", "riesgo": "Triaje ROJO: ...", "psicologo": "Ana Pérez", "fecha": "2026-07-17T20:00:00.000Z" }, ...]
 }
 ```
+`atencionesDiarias` son los últimos 7 días (siempre, independiente de `desde`/`hasta`) con pacientes únicos atendidos por día según su primer triaje de ese día. `alertas` son las alertas de triaje ROJO sin atender (`atendida: false`), acotadas al mismo alcance que el resto del dashboard (máx. 20, más recientes primero) — es un subconjunto de lo que devuelve `GET /alertas`, pero disponible también para PSICOLOGO.
 
 ### Alertas
 | Método | Ruta | Notas |

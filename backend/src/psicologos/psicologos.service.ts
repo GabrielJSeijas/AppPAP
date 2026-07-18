@@ -5,7 +5,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, Role } from '@prisma/client';
+import { Prisma, ResultadoTriaje, Role } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.type';
@@ -89,7 +89,7 @@ export class PsicologosService {
     }
   }
 
-  findAll(currentUser: AuthenticatedUser) {
+  async findAll(currentUser: AuthenticatedUser) {
     const where: Prisma.PsicologoWhereInput = {};
 
     if (currentUser.role === Role.SUPERVISOR) {
@@ -101,11 +101,13 @@ export class PsicologosService {
       where.campamentoId = currentUser.psicologo.campamentoId;
     }
 
-    return this.prisma.psicologo.findMany({
+    const psicologos = await this.prisma.psicologo.findMany({
       where,
       select: psicologoSelect,
       orderBy: { nombre: 'asc' },
     });
+
+    return this.attachCasosStats(psicologos);
   }
 
   async findOne(id: string, currentUser: AuthenticatedUser) {
@@ -120,7 +122,8 @@ export class PsicologosService {
 
     this.ensureCanView(psicologo, currentUser);
 
-    return psicologo;
+    const [withStats] = await this.attachCasosStats([psicologo]);
+    return withStats;
   }
 
   async update(
@@ -229,6 +232,51 @@ export class PsicologosService {
     if (!supervisor) {
       throw new NotFoundException('El supervisor indicado no existe');
     }
+  }
+
+  private async attachCasosStats<T extends { id: string }>(
+    psicologos: T[],
+  ): Promise<Array<T & { casosAsignados: number; casosRojos: number }>> {
+    if (psicologos.length === 0) {
+      return [];
+    }
+
+    const pacientes = await this.prisma.paciente.findMany({
+      where: { psicologoId: { in: psicologos.map((p) => p.id) } },
+      select: {
+        psicologoId: true,
+        triajes: {
+          select: { resultadoFinal: true },
+          orderBy: { fecha: 'desc' },
+          take: 1,
+        },
+      },
+    });
+
+    const statsByPsicologo = new Map<
+      string,
+      { casosAsignados: number; casosRojos: number }
+    >();
+
+    for (const paciente of pacientes) {
+      const stats = statsByPsicologo.get(paciente.psicologoId) ?? {
+        casosAsignados: 0,
+        casosRojos: 0,
+      };
+      stats.casosAsignados += 1;
+      if (paciente.triajes[0]?.resultadoFinal === ResultadoTriaje.ROJO) {
+        stats.casosRojos += 1;
+      }
+      statsByPsicologo.set(paciente.psicologoId, stats);
+    }
+
+    return psicologos.map((psicologo) => ({
+      ...psicologo,
+      ...(statsByPsicologo.get(psicologo.id) ?? {
+        casosAsignados: 0,
+        casosRojos: 0,
+      }),
+    }));
   }
 
   private mapUniqueConstraintError(error: unknown) {

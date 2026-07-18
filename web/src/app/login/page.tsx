@@ -45,6 +45,7 @@ export default function LoginPage() {
 
       saveSession({
         accessToken: data.accessToken,
+        refreshToken: data.refreshToken,
         user: data.user,
       });
 

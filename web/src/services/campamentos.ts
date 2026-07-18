@@ -37,3 +37,14 @@ export async function createCampamento(payload: CreateCampamentoRequest) {
     body: JSON.stringify(payload),
   });
 }
+
+export async function updateCampamento(
+  id: string,
+  payload: Partial<CreateCampamentoRequest>
+) {
+  return apiFetch<CampamentoApi>(`/campamentos/${id}`, {
+    method: "PATCH",
+    auth: true,
+    body: JSON.stringify(payload),
+  });
+}

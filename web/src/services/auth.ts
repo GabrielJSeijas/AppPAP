@@ -7,6 +7,7 @@ export type LoginRequest = {
 
 type RawLoginResponse = {
   accessToken?: string;
+  refreshToken?: string;
   token?: string;
   user?: {
     id?: string;
@@ -28,6 +29,7 @@ type RawLoginResponse = {
 
 export type LoginResponse = {
   accessToken: string;
+  refreshToken?: string;
   user: {
     id?: string;
     nombre?: string;
@@ -53,29 +55,67 @@ export async function login(payload: LoginRequest): Promise<LoginResponse> {
 
   return {
     accessToken,
+    refreshToken: data.refreshToken,
     user: user ?? {},
   };
 }
+
+type RawCurrentUserResponse = {
+  id?: string;
+  email?: string;
+  role?: string;
+  lastLoginAt?: string | null;
+  psicologo?: {
+    nombre?: string;
+    titulo?: string;
+    numeroPsicologo?: string;
+    cedula?: string;
+    especializacion?: string;
+    comision?: string;
+    campamentoId?: string | null;
+    casosAsignados?: number;
+    casosRojos?: number;
+  } | null;
+};
 
 export type CurrentUserResponse = {
   id?: string;
   nombre?: string;
   name?: string;
   email?: string;
-  rol?: string;
   role?: string;
-  estado?: string;
   titulo?: string;
   numeroPsicologo?: string;
   cedula?: string;
   especializacion?: string;
   comision?: string;
+  campamentoId?: string | null;
+  casosAsignados?: number;
+  casosRojos?: number;
   lastLoginAt?: string | null;
 };
 
-export async function getCurrentUser() {
-  return apiFetch<CurrentUserResponse>("/auth/me", {
+export async function getCurrentUser(): Promise<CurrentUserResponse> {
+  const raw = await apiFetch<RawCurrentUserResponse>("/auth/me", {
     method: "GET",
     auth: true,
   });
+
+  const psicologo = raw.psicologo ?? null;
+
+  return {
+    id: raw.id,
+    nombre: psicologo?.nombre,
+    email: raw.email,
+    role: raw.role,
+    titulo: psicologo?.titulo,
+    numeroPsicologo: psicologo?.numeroPsicologo,
+    cedula: psicologo?.cedula,
+    especializacion: psicologo?.especializacion,
+    comision: psicologo?.comision,
+    campamentoId: psicologo?.campamentoId ?? undefined,
+    casosAsignados: psicologo?.casosAsignados,
+    casosRojos: psicologo?.casosRojos,
+    lastLoginAt: raw.lastLoginAt ?? null,
+  };
 }

@@ -66,31 +66,39 @@ export class DashboardService {
       ...(campamentoId ? { campamentoId } : {}),
     };
 
-    const [campamento, psicologosActivos, pacientes, triajesEnRango] =
-      await Promise.all([
-        campamentoId
-          ? this.prisma.campamento.findUnique({ where: { id: campamentoId } })
-          : Promise.resolve(null),
-        this.prisma.psicologo.count({
-          where: {
-            user: { isActive: true },
-            ...(campamentoId ? { campamentoId } : {}),
-          },
-        }),
-        this.prisma.paciente.findMany({
-          where: pacienteWhere,
-          select: pacienteStatsSelect,
-        }),
-        this.prisma.triaje.findMany({
-          where: {
-            fecha: { gte: desde, lte: hasta },
-            ...(Object.keys(pacienteWhere).length > 0
-              ? { paciente: pacienteWhere }
-              : {}),
-          },
-          select: triajeRangoSelect,
-        }),
-      ]);
+    const [
+      campamento,
+      psicologosActivos,
+      pacientes,
+      triajesEnRango,
+      atencionesDiarias,
+      alertas,
+    ] = await Promise.all([
+      campamentoId
+        ? this.prisma.campamento.findUnique({ where: { id: campamentoId } })
+        : Promise.resolve(null),
+      this.prisma.psicologo.count({
+        where: {
+          user: { isActive: true },
+          ...(campamentoId ? { campamentoId } : {}),
+        },
+      }),
+      this.prisma.paciente.findMany({
+        where: pacienteWhere,
+        select: pacienteStatsSelect,
+      }),
+      this.prisma.triaje.findMany({
+        where: {
+          fecha: { gte: desde, lte: hasta },
+          ...(Object.keys(pacienteWhere).length > 0
+            ? { paciente: pacienteWhere }
+            : {}),
+        },
+        select: triajeRangoSelect,
+      }),
+      this.getAtencionesDiarias(pacienteWhere),
+      this.getAlertas(pacienteWhere),
+    ]);
 
     return {
       campamento: campamento?.nombre ?? null,
@@ -103,6 +111,8 @@ export class DashboardService {
       sintomasFrecuentes: this.contarSintomas(pacientes),
       riesgoSuicida: this.contarRiesgoSuicida(pacientes),
       semaforo: this.contarSemaforo(pacientes),
+      atencionesDiarias,
+      alertas,
     };
   }
 
@@ -133,8 +143,9 @@ export class DashboardService {
       return query.campamentoId ?? null;
     }
 
-    // PSICOLOGO ya queda acotado por psicologoId.
-    return null;
+    // PSICOLOGO ya queda acotado por psicologoId; usamos su campamento
+    // solo para mostrar el nombre en el encabezado del dashboard.
+    return currentUser.psicologo?.campamentoId ?? null;
   }
 
   private resolveRango(query: QueryDashboardDto) {
@@ -254,5 +265,125 @@ export class DashboardService {
     }
 
     return conteo;
+  }
+
+  private async getAtencionesDiarias(
+    pacienteWhere: Prisma.PacienteWhereInput,
+  ) {
+    const DIAS = 7;
+    const hasta = this.finDeHoy();
+    const desde = new Date(hasta);
+    desde.setUTCDate(desde.getUTCDate() - (DIAS - 1));
+    desde.setUTCHours(0, 0, 0, 0);
+
+    const triajes = await this.prisma.triaje.findMany({
+      where: {
+        fecha: { gte: desde, lte: hasta },
+        ...(Object.keys(pacienteWhere).length > 0
+          ? { paciente: pacienteWhere }
+          : {}),
+      },
+      select: {
+        fecha: true,
+        pacienteId: true,
+        paciente: { select: { categoria: true } },
+      },
+      orderBy: { fecha: 'asc' },
+    });
+
+    const porDia = new Map<
+      string,
+      {
+        ninos: number;
+        adolescentes: number;
+        adultos: number;
+        personal: number;
+        vistos: Set<string>;
+      }
+    >();
+
+    for (let i = 0; i < DIAS; i += 1) {
+      const fecha = new Date(desde);
+      fecha.setUTCDate(fecha.getUTCDate() + i);
+      const key = fecha.toISOString().slice(0, 10);
+      porDia.set(key, {
+        ninos: 0,
+        adolescentes: 0,
+        adultos: 0,
+        personal: 0,
+        vistos: new Set(),
+      });
+    }
+
+    for (const triaje of triajes) {
+      const key = triaje.fecha.toISOString().slice(0, 10);
+      const bucket = porDia.get(key);
+      if (!bucket || bucket.vistos.has(triaje.pacienteId)) continue;
+      bucket.vistos.add(triaje.pacienteId);
+
+      switch (triaje.paciente.categoria) {
+        case Categoria.NINO:
+          bucket.ninos += 1;
+          break;
+        case Categoria.ADOLESCENTE:
+          bucket.adolescentes += 1;
+          break;
+        case Categoria.ADULTO:
+          bucket.adultos += 1;
+          break;
+        case Categoria.PERSONAL:
+          bucket.personal += 1;
+          break;
+      }
+    }
+
+    return [...porDia.entries()].map(
+      ([fecha, { ninos, adolescentes, adultos, personal }]) => ({
+        fecha,
+        ninos,
+        adolescentes,
+        adultos,
+        personal,
+      }),
+    );
+  }
+
+  private async getAlertas(pacienteWhere: Prisma.PacienteWhereInput) {
+    const ALERTAS_LIMITE = 20;
+
+    const alertas = await this.prisma.alerta.findMany({
+      where: {
+        atendida: false,
+        triaje: {
+          resultadoFinal: ResultadoTriaje.ROJO,
+          ...(Object.keys(pacienteWhere).length > 0
+            ? { paciente: pacienteWhere }
+            : {}),
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: ALERTAS_LIMITE,
+      select: {
+        id: true,
+        mensaje: true,
+        createdAt: true,
+        triaje: {
+          select: {
+            paciente: { select: { nombre: true, edad: true, categoria: true } },
+            psicologo: { select: { nombre: true } },
+          },
+        },
+      },
+    });
+
+    return alertas.map((alerta) => ({
+      id: alerta.id,
+      paciente: alerta.triaje.paciente.nombre,
+      edad: alerta.triaje.paciente.edad,
+      categoria: alerta.triaje.paciente.categoria,
+      riesgo: alerta.mensaje,
+      psicologo: alerta.triaje.psicologo.nombre,
+      fecha: alerta.createdAt.toISOString(),
+    }));
   }
 }
