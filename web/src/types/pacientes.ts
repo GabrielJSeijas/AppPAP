@@ -11,7 +11,8 @@ export type StatusPaciente =
   | "INTERVENCION_CRISIS"
   | "PSICOTERAPIA_BREVE"
   | "SEGUIMIENTO"
-  | "REFERIDO";
+  | "REFERIDO"
+  | "SESION_GRUPAL";
 
 export type Sintoma =
   | "DEPRESION"

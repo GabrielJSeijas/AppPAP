@@ -21,6 +21,7 @@ export const STATUS_OPTIONS: StatusPaciente[] = [
   "PSICOTERAPIA_BREVE",
   "SEGUIMIENTO",
   "REFERIDO",
+  "SESION_GRUPAL",
 ];
 
 export const SINTOMAS_OPTIONS: Sintoma[] = [

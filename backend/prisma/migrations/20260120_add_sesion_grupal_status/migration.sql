@@ -1,0 +1,2 @@
+-- AlterEnum
+ALTER TYPE "StatusCaso" ADD VALUE 'SESION_GRUPAL';
