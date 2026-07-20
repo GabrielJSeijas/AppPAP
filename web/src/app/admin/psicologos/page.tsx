@@ -5,16 +5,12 @@ import Link from "next/link";
 import { Plus, UsersRound } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { getPsicologos, type PsicologoApi } from "@/services/psicologos";
-
-function formatDate(value: string | null | undefined) {
-  if (!value) return "No disponible";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "No disponible";
-  return new Intl.DateTimeFormat("es-VE", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(date);
-}
+import {
+  canCreatePsicologos,
+  canManagePsicologos,
+  getCurrentUserRole,
+  type UserRole,
+} from "@/services/permissions";
 
 function getRolClass(rol: string) {
   if (rol === "ADMIN") return "bg-purple-100 text-purple-700";
@@ -52,11 +48,19 @@ function normalizePsicologo(raw: PsicologoApi) {
 }
 
 export default function PsicologosPage() {
-  const [psicologos, setPsicologos] = useState<any[]>([]);
+  const [psicologos, setPsicologos] = useState<
+    ReturnType<typeof normalizePsicologo>[]
+  >([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
+  const [role, setRole] = useState<UserRole>("UNKNOWN");
 
   useEffect(() => {
+    // Se lee después del montaje (no en el render inicial) para que coincida
+    // con el HTML generado por SSR, que no tiene acceso a localStorage.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setRole(getCurrentUserRole());
+
     async function loadData() {
       try {
         const data = await getPsicologos();
@@ -108,13 +112,15 @@ export default function PsicologosPage() {
             </div>
           </div>
 
-          <Link
-            href="/admin/psicologos/nuevo"
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
-          >
-            <Plus className="h-4 w-4" />
-            Nuevo psicólogo
-          </Link>
+          {canCreatePsicologos(role) ? (
+            <Link
+              href="/admin/psicologos/nuevo"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
+            >
+              <Plus className="h-4 w-4" />
+              Nuevo psicólogo
+            </Link>
+          ) : null}
         </div>
 
         <section className="rounded-2xl border border-gray-200 bg-white shadow-sm">
@@ -143,7 +149,9 @@ export default function PsicologosPage() {
                     <th className="px-6 py-4 font-semibold">Casos</th>
                     <th className="px-6 py-4 font-semibold">Rojos</th>
                     <th className="px-6 py-4 font-semibold">Campamento</th> {/* <-- CAMBIADO */}
-                    <th className="px-6 py-4 text-right font-semibold">Acción</th>
+                    {canManagePsicologos(role) ? (
+                      <th className="px-6 py-4 text-right font-semibold">Acción</th>
+                    ) : null}
                   </tr>
                 </thead>
 
@@ -172,14 +180,16 @@ export default function PsicologosPage() {
                         </span>
                       </td>
                       <td className="px-6 py-4 text-gray-700">{psicologo.campamentoId}</td> {/* <-- CAMBIADO */}
-                      <td className="px-6 py-4 text-right">
-                        <Link
-                          href={`/admin/psicologos/${psicologo.id}/editar`}
-                          className="font-semibold text-blue-600 hover:text-blue-700"
-                        >
-                          Editar
-                        </Link>
-                      </td>
+                      {canManagePsicologos(role) ? (
+                        <td className="px-6 py-4 text-right">
+                          <Link
+                            href={`/admin/psicologos/${psicologo.id}/editar`}
+                            className="font-semibold text-blue-600 hover:text-blue-700"
+                          >
+                            Editar
+                          </Link>
+                        </td>
+                      ) : null}
                     </tr>
                   ))}
                 </tbody>

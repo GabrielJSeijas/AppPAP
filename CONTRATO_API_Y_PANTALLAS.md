@@ -58,9 +58,9 @@
 | Método | Ruta | Notas |
 |---|---|---|
 | POST | `/psicologos` | ADMIN. Body: `{ email, password, nombre, titulo, numeroPsicologo, cedula, especializacion, comision, role?, supervisorId?, campamentoId? }`. **`campamentoId` es obligatorio si `role` es `PSICOLOGO` o `SUPERVISOR`** (400 si falta); opcional si `role` es `ADMIN` (rol global, sin campamento). `role` por defecto es `PSICOLOGO` |
-| GET | `/psicologos` | ADMIN (todos) / SUPERVISOR (solo los de su campamento) |
-| GET | `/psicologos/:id` | ADMIN (cualquiera), SUPERVISOR (solo de su campamento), PSICOLOGO (solo su propio perfil) — `403` fuera de esos casos |
-| PATCH | `/psicologos/:id` | Editar perfil propio, o ADMIN (cualquiera), o SUPERVISOR editando un PSICOLOGO de su mismo campamento. No permite cambiar `campamentoId` ni `role` desde acá |
+| GET | `/psicologos` | ADMIN (todos) / SUPERVISOR y PSICOLOGO (solo los de su propio campamento) |
+| GET | `/psicologos/:id` | ADMIN (cualquiera), SUPERVISOR y PSICOLOGO (solo de su propio campamento) — `403` fuera de esos casos |
+| PATCH | `/psicologos/:id` | Editar perfil propio, o ADMIN (cualquiera), o SUPERVISOR editando un PSICOLOGO de su mismo campamento. Body: `{ nombre?, titulo?, especializacion?, comision?, supervisorId?, email?, numeroPsicologo?, cedula?, campamentoId? }`. **`email`, `numeroPsicologo`, `cedula` y `campamentoId` solo los puede modificar un ADMIN** (`403` si los manda cualquier otro rol, incluso editando su propio perfil; `404` si el `campamentoId` no existe). No permite cambiar `role` desde acá (usar `PATCH /psicologos/:id/role`) |
 | PATCH | `/psicologos/:id/role` | ADMIN. Body: `{ role }`. Cambia el rol de un usuario (ascender a Supervisor/Admin). Un ADMIN no puede cambiar su propio rol (`403`) |
 
 **Forma exacta de un objeto Psicólogo (así responden `POST/GET/PATCH /psicologos`) — no hay variantes, siempre es esta:**

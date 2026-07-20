@@ -66,6 +66,7 @@ type RawCurrentUserResponse = {
   role?: string;
   lastLoginAt?: string | null;
   psicologo?: {
+    id?: string;
     nombre?: string;
     titulo?: string;
     numeroPsicologo?: string;
@@ -80,6 +81,7 @@ type RawCurrentUserResponse = {
 
 export type CurrentUserResponse = {
   id?: string;
+  psicologoId?: string;
   nombre?: string;
   name?: string;
   email?: string;
@@ -105,6 +107,7 @@ export async function getCurrentUser(): Promise<CurrentUserResponse> {
 
   return {
     id: raw.id,
+    psicologoId: psicologo?.id,
     nombre: psicologo?.nombre,
     email: raw.email,
     role: raw.role,

@@ -29,7 +29,7 @@ export class PsicologosController {
     return this.psicologosService.create(dto);
   }
 
-  @Roles(Role.ADMIN, Role.SUPERVISOR)
+  @Roles(Role.ADMIN, Role.SUPERVISOR, Role.PSICOLOGO)
   @Get()
   findAll(@CurrentUser() user: AuthenticatedUser) {
     return this.psicologosService.findAll(user);

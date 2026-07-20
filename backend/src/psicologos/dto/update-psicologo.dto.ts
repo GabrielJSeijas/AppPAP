@@ -1,11 +1,32 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsString, IsUUID } from 'class-validator';
+import { IsEmail, IsOptional, IsString, IsUUID } from 'class-validator';
 
 export class UpdatePsicologoDto {
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
   nombre?: string;
+
+  @ApiPropertyOptional({
+    description: 'Solo ADMIN puede modificar este campo',
+  })
+  @IsOptional()
+  @IsEmail()
+  email?: string;
+
+  @ApiPropertyOptional({
+    description: 'Solo ADMIN puede modificar este campo',
+  })
+  @IsOptional()
+  @IsString()
+  numeroPsicologo?: string;
+
+  @ApiPropertyOptional({
+    description: 'Solo ADMIN puede modificar este campo',
+  })
+  @IsOptional()
+  @IsString()
+  cedula?: string;
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -26,4 +47,11 @@ export class UpdatePsicologoDto {
   @IsOptional()
   @IsUUID()
   supervisorId?: string;
+
+  @ApiPropertyOptional({
+    description: 'ID del campamento. Solo ADMIN puede modificar este campo',
+  })
+  @IsOptional()
+  @IsUUID()
+  campamentoId?: string;
 }

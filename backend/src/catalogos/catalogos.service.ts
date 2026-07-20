@@ -1,5 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import { Categoria, ResultadoTriaje, Sexo, Sintoma, StatusCaso } from '@prisma/client';
+import {
+  Categoria,
+  ResultadoTriaje,
+  Sexo,
+  Sintoma,
+  StatusCaso,
+} from '@prisma/client';
 
 @Injectable()
 export class CatalogosService {

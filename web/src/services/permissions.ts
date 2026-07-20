@@ -81,11 +81,15 @@ export function canAttendAlertas(role: UserRole) {
 }
 
 export function canViewPsicologos(role: UserRole) {
-  return isAdmin(role) || isCoordinator(role);
+  return isClinicalUser(role);
 }
 
 export function canManagePsicologos(role: UserRole) {
   return isAdmin(role) || isCoordinator(role);
+}
+
+export function canCreatePsicologos(role: UserRole) {
+  return isAdmin(role);
 }
 
 export function canCreatePaciente(role: UserRole) {

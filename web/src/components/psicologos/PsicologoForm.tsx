@@ -13,6 +13,7 @@ import {
   type RolUsuario,
 } from "@/services/psicologos";
 import { getCampamentos } from "@/services/campamentos";
+import { getCurrentUserRole } from "@/services/permissions";
 
 type Campamento = {
   id: string;
@@ -84,6 +85,7 @@ export function PsicologoForm({
 
   const [campamentos, setCampamentos] = useState<Campamento[]>([]);
   const [loadingCamps, setLoadingCamps] = useState(true);
+  const [isSupervisor, setIsSupervisor] = useState(false);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -92,8 +94,10 @@ export function PsicologoForm({
 
   useEffect(() => {
     const normalized = normalizeInitialValues(initialValues);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setForm(normalized);
     setBaseline(normalized);
+    setIsSupervisor(getCurrentUserRole() === "SUPERVISOR");
 
     async function fetchCampamentos() {
       try {
@@ -160,7 +164,6 @@ export function PsicologoForm({
       const previousValue = baseline[field].trim();
 
       if (currentValue !== previousValue) {
-        // @ts-ignore
         payload[field] = currentValue;
       }
     });
@@ -263,10 +266,16 @@ export function PsicologoForm({
               type="email"
               value={form.email}
               onChange={(event) => updateField("email", event.target.value)}
-              className="form-input"
+              disabled={isEditMode && isSupervisor}
+              className="form-input disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500"
               placeholder="correo@apppap.org"
               required
             />
+            {isEditMode && isSupervisor ? (
+              <p className="mt-1 text-xs text-gray-500">
+                Solo un administrador puede corregir el correo.
+              </p>
+            ) : null}
           </FormField>
 
           <FormField
@@ -293,7 +302,8 @@ export function PsicologoForm({
               onChange={(event) =>
                 updateRole(event.target.value as RolUsuario)
               }
-              className="form-input"
+              disabled={isSupervisor}
+              className="form-input disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500"
             >
               {ROLES.map((rol) => (
                 <option key={rol.value} value={rol.value}>
@@ -301,6 +311,11 @@ export function PsicologoForm({
                 </option>
               ))}
             </select>
+            {isSupervisor ? (
+              <p className="mt-1 text-xs text-gray-500">
+                Como supervisor, solo podés crear/editar psicólogos.
+              </p>
+            ) : null}
           </FormField>
 
           <FormField label="Título profesional" required>
@@ -321,7 +336,8 @@ export function PsicologoForm({
               onChange={(event) =>
                 updateField("numeroPsicologo", event.target.value)
               }
-              className="form-input"
+              disabled={isEditMode && isSupervisor}
+              className="form-input disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500"
               placeholder="PSI-0001"
               required
             />
@@ -332,7 +348,8 @@ export function PsicologoForm({
               type="text"
               value={form.cedula}
               onChange={(event) => updateField("cedula", event.target.value)}
-              className="form-input"
+              disabled={isEditMode && isSupervisor}
+              className="form-input disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500"
               placeholder="V-12345678"
               required
             />
@@ -371,7 +388,8 @@ export function PsicologoForm({
               <select
                 value={form.campamentoId}
                 onChange={(event) => updateField("campamentoId", event.target.value)}
-                className="form-input"
+                disabled={isSupervisor}
+                className="form-input disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-500"
                 required
               >
                 <option value="">Selecciona un campamento</option>
@@ -382,6 +400,11 @@ export function PsicologoForm({
                 ))}
               </select>
             )}
+            {isSupervisor ? (
+              <p className="mt-1 text-xs text-gray-500">
+                Solo podés crear/editar psicólogos de tu propio campamento.
+              </p>
+            ) : null}
           </FormField>
         </div>
 

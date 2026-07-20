@@ -7,9 +7,11 @@ import { ArrowLeft, UserCog } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
 import { getCurrentUser } from "@/services/auth";
 import { getStoredUser } from "@/services/session";
+import { updatePsicologo } from "@/services/psicologos";
 
 type UserData = {
   id?: string;
+  psicologoId?: string;
   nombre?: string;
   name?: string;
   email?: string;
@@ -22,7 +24,8 @@ type UserData = {
 
 export default function EditarPerfilPage() {
   const router = useRouter();
-  
+
+  const [psicologoId, setPsicologoId] = useState<string>("");
   const [formData, setFormData] = useState({
     nombre: "",
     email: "",
@@ -33,15 +36,18 @@ export default function EditarPerfilPage() {
     comision: "",
   });
   const [success, setSuccess] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const [isSaving, setIsSaving] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     async function loadUserData() {
       try {
         const user = await getCurrentUser();
-        const userData = user || getStoredUser();
-        
+        const userData: UserData | null = user || getStoredUser();
+
         if (userData) {
+          setPsicologoId(userData.psicologoId || "");
           setFormData({
             nombre: userData.nombre || userData.name || "",
             email: userData.email || "",
@@ -68,20 +74,37 @@ export default function EditarPerfilPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+    setSaveError("");
+
+    if (!psicologoId) {
+      setSaveError("No se pudo identificar tu perfil. Recargá la página e intentá de nuevo.");
+      return;
+    }
+
+    setIsSaving(true);
+
     try {
-      // TODO: Cuando Gabriel tenga el endpoint, reemplazar esto con:
-      // await updateProfile(formData);
-      
-      console.log("Actualizar perfil:", formData);
+      await updatePsicologo(psicologoId, {
+        nombre: formData.nombre.trim(),
+        titulo: formData.titulo.trim(),
+        especializacion: formData.especializacion.trim(),
+        comision: formData.comision.trim(),
+      });
+
       setSuccess(true);
-      
+
       setTimeout(() => {
         router.push("/perfil");
       }, 1500);
     } catch (error) {
-      console.error("Error actualizando perfil:", error);
-      alert("Error al actualizar el perfil. Intenta de nuevo.");
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Error al actualizar el perfil. Intenta de nuevo.";
+
+      setSaveError(message);
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -126,6 +149,13 @@ export default function EditarPerfilPage() {
           </div>
         )}
 
+        {/* Mensaje de error */}
+        {saveError && (
+          <div className="rounded-xl border border-red-200 bg-red-50 p-4">
+            <p className="text-sm font-semibold text-red-700">{saveError}</p>
+          </div>
+        )}
+
         {/* Formulario */}
         <form
           onSubmit={handleSubmit}
@@ -154,10 +184,12 @@ export default function EditarPerfilPage() {
                 type="email"
                 name="email"
                 value={formData.email}
-                onChange={handleChange}
-                required
-                className="mt-2 w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-50"
+                disabled
+                className="mt-2 w-full cursor-not-allowed rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm text-gray-500 outline-none"
               />
+              <p className="mt-1 text-xs text-gray-500">
+                El correo no se puede cambiar desde aquí.
+              </p>
             </div>
 
             <div>
@@ -182,9 +214,12 @@ export default function EditarPerfilPage() {
                 type="text"
                 name="numeroPsicologo"
                 value={formData.numeroPsicologo}
-                onChange={handleChange}
-                className="mt-2 w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-50"
+                disabled
+                className="mt-2 w-full cursor-not-allowed rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm text-gray-500 outline-none"
               />
+              <p className="mt-1 text-xs text-gray-500">
+                Solo el equipo de coordinación puede corregir este dato.
+              </p>
             </div>
 
             <div>
@@ -195,9 +230,12 @@ export default function EditarPerfilPage() {
                 type="text"
                 name="cedula"
                 value={formData.cedula}
-                onChange={handleChange}
-                className="mt-2 w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-50"
+                disabled
+                className="mt-2 w-full cursor-not-allowed rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm text-gray-500 outline-none"
               />
+              <p className="mt-1 text-xs text-gray-500">
+                Solo el equipo de coordinación puede corregir este dato.
+              </p>
             </div>
 
             <div>
@@ -232,7 +270,8 @@ export default function EditarPerfilPage() {
           {/* Nota informativa */}
           <div className="mt-6 rounded-xl bg-blue-50 p-4">
             <p className="text-xs text-blue-800">
-              <strong>Nota:</strong> El rol y estado no son editables desde esta sección. 
+              <strong>Nota:</strong> El rol, el estado, el correo, el número de
+              psicólogo y la cédula no son editables desde esta sección.
               Estos campos son administrados por el equipo de coordinación.
             </p>
           </div>
@@ -246,9 +285,10 @@ export default function EditarPerfilPage() {
             </Link>
             <button
               type="submit"
-              className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
+              disabled={isSaving}
+              className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Guardar cambios
+              {isSaving ? "Guardando..." : "Guardar cambios"}
             </button>
           </div>
         </form>
