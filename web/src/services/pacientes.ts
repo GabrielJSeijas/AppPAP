@@ -118,3 +118,30 @@ export async function createPaciente(
 
   return response as PacienteApi;
 }
+
+export type UpdatePacienteRequest = Partial<CreatePacienteRequest>;
+
+export async function updatePaciente(
+  id: string | number,
+  payload: UpdatePacienteRequest
+): Promise<PacienteApi> {
+  const response = await apiFetch<PacienteEnvelope>(`/pacientes/${id}`, {
+    method: "PATCH",
+    auth: true,
+    body: JSON.stringify(payload),
+  });
+
+  if ("data" in response && response.data) {
+    return response.data;
+  }
+
+  if ("paciente" in response && response.paciente) {
+    return response.paciente;
+  }
+
+  if ("item" in response && response.item) {
+    return response.item;
+  }
+
+  return response as PacienteApi;
+}

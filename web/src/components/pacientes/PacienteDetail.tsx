@@ -65,6 +65,14 @@ export function PacienteDetail({ paciente, triajes }: PacienteDetailProps) {
 
           <div className="flex flex-col gap-2 sm:flex-row">
             <Link
+              href={`/pacientes/${paciente.id}/editar`}
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 shadow-sm transition hover:bg-gray-50"
+            >
+              <UserRound className="h-4 w-4" />
+              Editar
+            </Link>
+
+            <Link
               href={getRutaTriaje(paciente)}
               className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
             >
