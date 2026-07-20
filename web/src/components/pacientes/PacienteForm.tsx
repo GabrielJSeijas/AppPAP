@@ -46,6 +46,10 @@ export function PacienteForm({ mode = "create", pacienteId, initialValues }: Pac
     },
   });
 
+  // react-hook-form's watch() is known-incompatible with React Compiler's
+  // memoization analysis; the compiler already skips optimizing this
+  // component as a safe fallback, this just silences the warning about it.
+  // eslint-disable-next-line react-hooks/incompatible-library
   const edad = watch("edad");
 
   useEffect(() => {
