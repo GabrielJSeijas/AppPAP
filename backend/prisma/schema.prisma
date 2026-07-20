@@ -39,6 +39,7 @@ enum StatusCaso {
   PSICOTERAPIA_BREVE
   SEGUIMIENTO
   REFERIDO
+  SESION_GRUPAL       // Sesión grupal de apoyo
 }
 
 enum Sintoma {
