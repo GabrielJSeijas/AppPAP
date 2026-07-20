@@ -1,5 +1,5 @@
 "use client";
-import { createPaciente } from "@/services/pacientes";
+import { createPaciente, updatePaciente } from "@/services/pacientes";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -16,10 +16,18 @@ import {
   type PacienteFormValues,
 } from "@/lib/validations/paciente";
 
-export function PacienteForm() {
+type PacienteFormProps = {
+  mode?: "create" | "edit";
+  pacienteId?: string;
+  initialValues?: Partial<PacienteFormValues>;
+};
+
+export function PacienteForm({ mode = "create", pacienteId, initialValues }: PacienteFormProps) {
   const router = useRouter();
   const [categoriaEditadaManual, setCategoriaEditadaManual] = useState(false);
   const [saveError, setSaveError] = useState("");
+  const isEditMode = mode === "edit";
+
   const {
     register,
     handleSubmit,
@@ -29,16 +37,16 @@ export function PacienteForm() {
   } = useForm<PacienteFormValues>({
     resolver: zodResolver(pacienteSchema),
     defaultValues: {
-      nombre: "",
-      edad: undefined as unknown as number,
-      sexo: undefined,
-      sectorVivienda: "",
-      categoria: "ADULTO",
-      motivoConsulta: "",
-      status: "PAP",
-      necesidades: "",
-      sintomas: [],
-      riesgoSuicida: false,
+      nombre: initialValues?.nombre || "",
+      edad: initialValues?.edad || (undefined as unknown as number),
+      sexo: initialValues?.sexo || undefined,
+      sectorVivienda: initialValues?.sectorVivienda || "",
+      categoria: initialValues?.categoria || "ADULTO",
+      motivoConsulta: initialValues?.motivoConsulta || "",
+      status: initialValues?.status || "PAP",
+      necesidades: initialValues?.necesidades || "",
+      sintomas: initialValues?.sintomas || [],
+      riesgoSuicida: initialValues?.riesgoSuicida || false,
     },
   });
 
@@ -60,7 +68,7 @@ export function PacienteForm() {
     setSaveError("");
 
     try {
-      const paciente = await createPaciente({
+      const payload = {
         nombre: values.nombre.trim(),
         edad: Number(values.edad),
         sexo: values.sexo,
@@ -71,17 +79,24 @@ export function PacienteForm() {
         necesidades: values.necesidades?.trim() || undefined,
         sintomas: values.sintomas ?? [],
         riesgoSuicida: Boolean(values.riesgoSuicida),
-      });
+      };
 
-      router.push(`/pacientes/${paciente.id ?? ""}` || "/pacientes");
+      if (isEditMode && pacienteId) {
+        await updatePaciente(pacienteId, payload);
+        router.push(`/pacientes/${pacienteId}`);
+      } else {
+        const paciente = await createPaciente(payload);
+        router.push(`/pacientes/${paciente.id ?? ""}` || "/pacientes");
+      }
+      
       router.refresh();
     } catch (error) {
-      console.error("Error creando paciente:", error);
+      console.error("Error guardando paciente:", error);
 
       const message =
         error instanceof Error
           ? error.message
-          : "No se pudo crear el paciente.";
+          : `No se pudo ${isEditMode ? "actualizar" : "crear"} el paciente.`;
 
       setSaveError(message);
     }
@@ -98,11 +113,12 @@ export function PacienteForm() {
       <section className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
         <div className="border-b border-gray-100 pb-4">
           <h2 className="text-xl font-bold text-gray-900">
-            Historia del caso
+            {isEditMode ? "Editar historia del caso" : "Historia del caso"}
           </h2>
           <p className="mt-1 text-sm text-gray-500">
-            Registra los datos básicos del paciente/refugiado. Esta información
-            se llena una sola vez.
+            {isEditMode
+              ? "Actualiza los datos del paciente."
+              : "Registra los datos básicos del paciente/refugiado. Esta información se llena una sola vez."}
           </p>
         </div>
 
@@ -353,7 +369,7 @@ export function PacienteForm() {
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
         <button
           type="button"
-          onClick={() => router.push("/pacientes")}
+          onClick={() => router.push(isEditMode ? `/pacientes/${pacienteId}` : "/pacientes")}
           className="rounded-xl border border-gray-200 px-5 py-2.5 text-sm font-semibold text-gray-700 transition hover:bg-gray-50"
         >
           Cancelar
@@ -364,7 +380,7 @@ export function PacienteForm() {
           disabled={isSubmitting}
           className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          Guardar paciente
+          {isSubmitting ? "Guardando..." : isEditMode ? "Actualizar paciente" : "Guardar paciente"}
         </button>
       </div>
     </form>
