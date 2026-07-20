@@ -4,13 +4,8 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import {
-  CATEGORIA_OPTIONS,
-  SEXO_OPTIONS,
-  SINTOMAS_OPTIONS,
-  STATUS_OPTIONS,
-  sugerirCategoriaPorEdad,
-} from "@/lib/constants";
+import { sugerirCategoriaPorEdad } from "@/lib/constants";
+import { useCatalogos } from "@/hooks/useCatalogos";
 import {
   pacienteSchema,
   type PacienteFormValues,
@@ -24,6 +19,7 @@ type PacienteFormProps = {
 
 export function PacienteForm({ mode = "create", pacienteId, initialValues }: PacienteFormProps) {
   const router = useRouter();
+  const { sexo: SEXO_OPTIONS, categoria: CATEGORIA_OPTIONS, status: STATUS_OPTIONS, sintomas: SINTOMAS_OPTIONS } = useCatalogos();
   const [categoriaEditadaManual, setCategoriaEditadaManual] = useState(false);
   const [saveError, setSaveError] = useState("");
   const isEditMode = mode === "edit";

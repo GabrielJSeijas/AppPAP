@@ -193,6 +193,19 @@ Si es ADMIN sin `campamentoId`, `"campamento"` viene `null` (es la vista agregad
 | Método | Ruta | Notas |
 |---|---|---|
 | GET | `/health` | para el "despertador" y la pantalla de carga |
+| GET | `/catalogos/opciones` | Cualquier rol autenticado. Devuelve las opciones válidas de los enums que antes estaban hardcodeadas en el frontend (`sexo`, `categoria`, `status`, `sintomas`, `semaforo`), leídas en vivo desde los enums de Prisma — nunca se desincroniza del schema |
+
+Ejemplo de respuesta de `GET /catalogos/opciones`:
+```json
+{
+  "sexo": ["FEMENINO", "MASCULINO"],
+  "categoria": ["NINO", "ADOLESCENTE", "ADULTO", "PERSONAL"],
+  "status": ["PAP", "INTERVENCION_CRISIS", "PSICOTERAPIA_BREVE", "SEGUIMIENTO", "REFERIDO", "SESION_GRUPAL"],
+  "sintomas": ["DEPRESION", "ANSIEDAD", "TRAUMA", "DOLOR_FISICO", "NA"],
+  "semaforo": ["VERDE", "AMARILLO", "ROJO"]
+}
+```
+El frontend lo consume vía `useCatalogos()` (`web/src/hooks/useCatalogos.ts`), que muestra las opciones estáticas locales como respaldo mientras llega la respuesta y las reemplaza apenas resuelve.
 
 ---
 

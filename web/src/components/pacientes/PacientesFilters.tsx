@@ -1,11 +1,7 @@
 "use client";
 
 import { Search } from "lucide-react";
-import {
-  CATEGORIA_OPTIONS,
-  SEMAFORO_OPTIONS,
-  STATUS_OPTIONS,
-} from "@/lib/constants";
+import { useCatalogos } from "@/hooks/useCatalogos";
 import type {
   CategoriaPaciente,
   Semaforo,
@@ -28,6 +24,8 @@ export function PacientesFilters({
   filters,
   onChange,
 }: PacientesFiltersProps) {
+  const { categoria: CATEGORIA_OPTIONS, status: STATUS_OPTIONS, semaforo: SEMAFORO_OPTIONS } = useCatalogos();
+
   return (
     <section className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
       <div className="grid gap-3 md:grid-cols-4">

@@ -34,6 +34,7 @@ export const pacienteSchema = z.object({
       "PSICOTERAPIA_BREVE",
       "SEGUIMIENTO",
       "REFERIDO",
+      "SESION_GRUPAL",
     ],
     {
       error: "Selecciona el status",
