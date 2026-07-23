@@ -101,7 +101,7 @@ El correo y el rol vienen **siempre** anidados dentro de `user` (no hay `usuario
 | POST | `/pacientes` | Body: `{ nombre, edad, sexo, sectorVivienda, categoria, motivoConsulta, status, necesidades?, sintomas[], riesgoSuicida }`. `campamentoId` y `psicologoId` los infiere el backend del token |
 | GET | `/pacientes?search=&categoria=&status=&semaforo=&page=` | paginado. Psicólogo ve solo los suyos; SUPERVISOR ve los de su campamento; ADMIN ve todos |
 | GET | `/pacientes/:id` | incluye último triaje y su semáforo |
-| PATCH | `/pacientes/:id` | actualizar status, necesidades, síntomas |
+| PATCH | `/pacientes/:id` | edición completa (mismos campos opcionales que la creación: nombre, edad, sexo, sectorVivienda, categoria, motivoConsulta, status, necesidades, sintomas, riesgoSuicida) |
 
 **Enums que usa el frontend (mismos strings):**
 - `sexo`: `FEMENINO | MASCULINO`
