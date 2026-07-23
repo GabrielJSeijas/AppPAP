@@ -323,7 +323,7 @@ export default function PruebasPacientePage() {
               </p>
 
               <p className="mt-1 text-sm text-gray-500">
-                Usa el botón "Registrar prueba" para subir archivos.
+                Usa el botón &quot;Registrar prueba&quot; para subir archivos.
               </p>
             </div>
           ) : (
@@ -458,7 +458,6 @@ function UploadModal({
 }) {
   const [file, setFile] = useState<File | null>(null);
   const [titulo, setTitulo] = useState("");
-  const [tipo, setTipo] = useState("PRUEBA_PROYECTIVA");
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
 
@@ -475,6 +474,13 @@ function UploadModal({
       return;
     }
 
+    const tipo = file.type === "application/pdf" ? "PDF" : "FOTO";
+
+    if (tipo === "FOTO" && !file.type.startsWith("image/")) {
+      setError("Solo se permiten archivos PDF o imágenes");
+      return;
+    }
+
     setUploading(true);
     setError("");
 
@@ -483,7 +489,8 @@ function UploadModal({
       const { uploadUrl, storageKey } = await getPresignedUploadUrl(
         pacienteId,
         file.name,
-        file.type
+        file.type,
+        file.size
       );
 
       // 2. Subir archivo a R2
@@ -542,26 +549,11 @@ function UploadModal({
 
           <div>
             <label className="text-sm font-semibold text-gray-700">
-              Tipo
-            </label>
-            <select
-              value={tipo}
-              onChange={(e) => setTipo(e.target.value)}
-              className="mt-2 w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-50"
-            >
-              <option value="PRUEBA_PROYECTIVA">Prueba Proyectiva</option>
-              <option value="TEST_PSIROMETRICO">Test Psicométrico</option>
-              <option value="ENTREVISTA">Entrevista</option>
-              <option value="OBSERVACION">Observación</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="text-sm font-semibold text-gray-700">
               Archivo
             </label>
             <input
               type="file"
+              accept="application/pdf,image/*"
               onChange={(e) => setFile(e.target.files?.[0] || null)}
               required
               className="mt-2 w-full rounded-xl border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-50"

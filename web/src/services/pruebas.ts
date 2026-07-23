@@ -73,14 +73,15 @@ export type PresignedUploadResponse = {
 export async function getPresignedUploadUrl(
   pacienteId: string,
   filename: string,
-  mimeType: string
+  mimeType: string,
+  sizeBytes: number
 ) {
   return apiFetch<PresignedUploadResponse>(
-    `/pacientes/${pacienteId}/pruebas/upload`,
+    `/pacientes/${pacienteId}/pruebas/presigned-upload`,
     {
       method: "POST",
       auth: true,
-      body: JSON.stringify({ filename, mimeType }),
+      body: JSON.stringify({ filename, mimeType, sizeBytes }),
     }
   );
 }

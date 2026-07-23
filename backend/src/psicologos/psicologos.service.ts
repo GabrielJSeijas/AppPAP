@@ -156,8 +156,14 @@ export class PsicologosService {
       throw new ForbiddenException('No tenés permiso para editar este perfil');
     }
 
-    const { email, numeroPsicologo, cedula, campamentoId, ...psicologoFields } =
-      dto;
+    const {
+      email,
+      password,
+      numeroPsicologo,
+      cedula,
+      campamentoId,
+      ...psicologoFields
+    } = dto;
 
     if ((email || numeroPsicologo || cedula || campamentoId) && !isAdmin) {
       throw new ForbiddenException(
@@ -175,10 +181,15 @@ export class PsicologosService {
 
     try {
       return await this.prisma.$transaction(async (tx) => {
-        if (email) {
+        if (email || password) {
           await tx.user.update({
             where: { id: existing.user.id },
-            data: { email },
+            data: {
+              ...(email && { email }),
+              ...(password && {
+                passwordHash: await bcrypt.hash(password, SALT_ROUNDS),
+              }),
+            },
           });
         }
 

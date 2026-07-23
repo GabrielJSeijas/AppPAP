@@ -69,7 +69,7 @@ export function canViewPacientes(role: UserRole) {
 }
 
 export function canViewAlertas(role: UserRole) {
-  return isClinicalUser(role);
+  return isAdmin(role) || isCoordinator(role);
 }
 
 export function canViewTriajes(role: UserRole) {
@@ -77,7 +77,7 @@ export function canViewTriajes(role: UserRole) {
 }
 
 export function canAttendAlertas(role: UserRole) {
-  return isClinicalUser(role);
+  return isAdmin(role) || isCoordinator(role);
 }
 
 export function canViewPsicologos(role: UserRole) {
