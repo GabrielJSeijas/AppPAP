@@ -13,6 +13,7 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.type';
 import { CreatePsicologoDto } from './dto/create-psicologo.dto';
+import { UpdateEstadoPsicologoDto } from './dto/update-estado-psicologo.dto';
 import { UpdatePsicologoDto } from './dto/update-psicologo.dto';
 import { UpdateRolePsicologoDto } from './dto/update-role-psicologo.dto';
 import { PsicologosService } from './psicologos.service';
@@ -60,5 +61,15 @@ export class PsicologosController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.psicologosService.changeRole(id, dto, user);
+  }
+
+  @Roles(Role.ADMIN)
+  @Patch(':id/estado')
+  setActive(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateEstadoPsicologoDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.psicologosService.setActive(id, dto, user);
   }
 }

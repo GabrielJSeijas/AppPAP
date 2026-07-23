@@ -160,3 +160,14 @@ export async function changePsicologoRole(
     body: JSON.stringify({ role }),
   });
 }
+
+export async function setPsicologoEstado(
+  id: string | number,
+  isActive: boolean
+) {
+  return apiFetch<PsicologoApi>(`/psicologos/${id}/estado`, {
+    method: "PATCH",
+    auth: true,
+    body: JSON.stringify({ isActive }),
+  });
+}

@@ -62,6 +62,7 @@
 | GET | `/psicologos/:id` | ADMIN (cualquiera), SUPERVISOR y PSICOLOGO (solo de su propio campamento) — `403` fuera de esos casos |
 | PATCH | `/psicologos/:id` | Editar perfil propio, o ADMIN (cualquiera), o SUPERVISOR editando un PSICOLOGO de su mismo campamento. Body: `{ nombre?, titulo?, especializacion?, comision?, supervisorId?, email?, numeroPsicologo?, cedula?, campamentoId? }`. **`email`, `numeroPsicologo`, `cedula` y `campamentoId` solo los puede modificar un ADMIN** (`403` si los manda cualquier otro rol, incluso editando su propio perfil; `404` si el `campamentoId` no existe). No permite cambiar `role` desde acá (usar `PATCH /psicologos/:id/role`) |
 | PATCH | `/psicologos/:id/role` | ADMIN. Body: `{ role }`. Cambia el rol de un usuario (ascender a Supervisor/Admin). Un ADMIN no puede cambiar su propio rol (`403`) |
+| PATCH | `/psicologos/:id/estado` | ADMIN. Body: `{ isActive: boolean }`. **Borrado lógico ("Desactivar")**: no elimina el registro físico (el schema tiene `ON DELETE RESTRICT` en `Paciente.psicologoId`, `Triaje.psicologoId` y `PruebaProyectiva.terapeutaId`, así que un borrado físico rompería si tiene historial clínico asociado). Pone `User.isActive = false`, lo que bloquea login y revoca el JWT en la siguiente request (`jwt.strategy.ts` ya valida `isActive`); el historial clínico se conserva intacto y es reversible mandando `isActive: true`. Un ADMIN no puede desactivarse a sí mismo (`403`) |
 
 **Forma exacta de un objeto Psicólogo (así responden `POST/GET/PATCH /psicologos`) — no hay variantes, siempre es esta:**
 ```json

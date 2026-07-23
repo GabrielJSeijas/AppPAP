@@ -10,6 +10,7 @@ import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.type';
 import { CreatePsicologoDto } from './dto/create-psicologo.dto';
+import { UpdateEstadoPsicologoDto } from './dto/update-estado-psicologo.dto';
 import { UpdatePsicologoDto } from './dto/update-psicologo.dto';
 import { UpdateRolePsicologoDto } from './dto/update-role-psicologo.dto';
 
@@ -217,6 +218,49 @@ export class PsicologosService {
       where: { id },
       select: psicologoSelect,
     });
+  }
+
+  async setActive(
+    id: string,
+    dto: UpdateEstadoPsicologoDto,
+    currentUser: AuthenticatedUser,
+  ) {
+    const psicologo = await this.prisma.psicologo.findUnique({
+      where: { id },
+      include: { user: { select: { id: true, isActive: true } } },
+    });
+    if (!psicologo) {
+      throw new NotFoundException('Psicólogo no encontrado');
+    }
+
+    if (psicologo.userId === currentUser.id) {
+      throw new ForbiddenException(
+        'No podés desactivar o activar tu propio perfil',
+      );
+    }
+
+    if (psicologo.user.isActive === dto.isActive) {
+      const [withStats] = await this.attachCasosStats([
+        await this.prisma.psicologo.findUniqueOrThrow({
+          where: { id },
+          select: psicologoSelect,
+        }),
+      ]);
+      return withStats;
+    }
+
+    await this.prisma.user.update({
+      where: { id: psicologo.userId },
+      data: { isActive: dto.isActive },
+    });
+
+    const [withStats] = await this.attachCasosStats([
+      await this.prisma.psicologo.findUniqueOrThrow({
+        where: { id },
+        select: psicologoSelect,
+      }),
+    ]);
+    return withStats;
   }
 
   private ensureCanView(

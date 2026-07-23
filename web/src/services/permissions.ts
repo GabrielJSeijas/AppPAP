@@ -92,6 +92,10 @@ export function canCreatePsicologos(role: UserRole) {
   return isAdmin(role);
 }
 
+export function canDeletePsicologos(role: UserRole) {
+  return isAdmin(role);
+}
+
 export function canCreatePaciente(role: UserRole) {
   return isClinicalUser(role);
 }

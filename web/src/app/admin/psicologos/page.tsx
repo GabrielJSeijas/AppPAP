@@ -4,9 +4,15 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Plus, UsersRound } from "lucide-react";
 import { AppShell } from "@/components/layout/AppShell";
-import { getPsicologos, type PsicologoApi } from "@/services/psicologos";
+import {
+  getPsicologos,
+  setPsicologoEstado,
+  type PsicologoApi,
+} from "@/services/psicologos";
+import { getStoredUser } from "@/services/session";
 import {
   canCreatePsicologos,
+  canDeletePsicologos,
   canManagePsicologos,
   getCurrentUserRole,
   type UserRole,
@@ -54,12 +60,19 @@ export default function PsicologosPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [role, setRole] = useState<UserRole>("UNKNOWN");
+  const [currentEmail, setCurrentEmail] = useState("");
+  const [updatingId, setUpdatingId] = useState("");
 
   useEffect(() => {
     // Se lee después del montaje (no en el render inicial) para que coincida
     // con el HTML generado por SSR, que no tiene acceso a localStorage.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setRole(getCurrentUserRole());
+    setCurrentEmail(
+      String(
+        (getStoredUser() as { email?: string } | null)?.email ?? ""
+      ).toLowerCase()
+    );
 
     async function loadData() {
       try {
@@ -75,6 +88,36 @@ export default function PsicologosPage() {
     }
     loadData();
   }, []);
+
+  async function toggleEstado(psicologo: ReturnType<typeof normalizePsicologo>) {
+    const activating = psicologo.estado !== "ACTIVO";
+    const confirmMessage = activating
+      ? `¿Reactivar a ${psicologo.nombre}? Podrá volver a iniciar sesión.`
+      : `¿Desactivar a ${psicologo.nombre}? No podrá iniciar sesión hasta que se reactive. Su historial clínico se conserva.`;
+
+    if (!window.confirm(confirmMessage)) {
+      return;
+    }
+
+    setUpdatingId(psicologo.id);
+    setError("");
+
+    try {
+      await setPsicologoEstado(psicologo.id, activating);
+      setPsicologos((current) =>
+        current.map((item) =>
+          item.id === psicologo.id
+            ? { ...item, estado: activating ? "ACTIVO" : "INACTIVO" }
+            : item
+        )
+      );
+    } catch (err) {
+      console.error("Error cambiando estado del psicólogo:", err);
+      setError("No se pudo cambiar el estado del psicólogo.");
+    } finally {
+      setUpdatingId("");
+    }
+  }
 
   if (isLoading) {
     return (
@@ -149,7 +192,7 @@ export default function PsicologosPage() {
                     <th className="px-6 py-4 font-semibold">Casos</th>
                     <th className="px-6 py-4 font-semibold">Rojos</th>
                     <th className="px-6 py-4 font-semibold">Campamento</th> {/* <-- CAMBIADO */}
-                    {canManagePsicologos(role) ? (
+                    {canManagePsicologos(role) || canDeletePsicologos(role) ? (
                       <th className="px-6 py-4 text-right font-semibold">Acción</th>
                     ) : null}
                   </tr>
@@ -180,14 +223,38 @@ export default function PsicologosPage() {
                         </span>
                       </td>
                       <td className="px-6 py-4 text-gray-700">{psicologo.campamentoId}</td> {/* <-- CAMBIADO */}
-                      {canManagePsicologos(role) ? (
+                      {canManagePsicologos(role) || canDeletePsicologos(role) ? (
                         <td className="px-6 py-4 text-right">
-                          <Link
-                            href={`/admin/psicologos/${psicologo.id}/editar`}
-                            className="font-semibold text-blue-600 hover:text-blue-700"
-                          >
-                            Editar
-                          </Link>
+                          <div className="flex items-center justify-end gap-4">
+                            {canManagePsicologos(role) ? (
+                              <Link
+                                href={`/admin/psicologos/${psicologo.id}/editar`}
+                                className="font-semibold text-blue-600 hover:text-blue-700"
+                              >
+                                Editar
+                              </Link>
+                            ) : null}
+                            {canDeletePsicologos(role) &&
+                            psicologo.email.toLowerCase() !== currentEmail ? (
+                              <button
+                                type="button"
+                                onClick={() => toggleEstado(psicologo)}
+                                disabled={updatingId === psicologo.id}
+                                className={[
+                                  "font-semibold disabled:cursor-not-allowed disabled:opacity-60",
+                                  psicologo.estado === "ACTIVO"
+                                    ? "text-red-600 hover:text-red-700"
+                                    : "text-green-600 hover:text-green-700",
+                                ].join(" ")}
+                              >
+                                {updatingId === psicologo.id
+                                  ? "Guardando..."
+                                  : psicologo.estado === "ACTIVO"
+                                    ? "Desactivar"
+                                    : "Activar"}
+                              </button>
+                            ) : null}
+                          </div>
                         </td>
                       ) : null}
                     </tr>
